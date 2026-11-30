@@ -1,37 +1,29 @@
 import { useEffect, useState, useMemo } from 'react'
-import { ArrowLeft, Clock, Image as ImageIcon, Settings } from 'lucide-react'
+import { ArrowLeft, Bug, Settings } from 'lucide-react'
 import { ActiveOverlays } from './components/ActiveOverlays'
 import { AlarmsPage } from './pages/AlarmsPage'
-import { ClockPage } from './pages/ClockPage'
+import { DebugPage } from './pages/DebugPage'
 import { PictureFramePage } from './pages/PictureFramePage'
 import { SettingsPage } from './pages/SettingsPage'
 import type {
   Alarm,
   ActiveDisplayState,
   BackgroundPhoto,
+  IdleBehavior,
+  IdleTimeoutSeconds,
   MqttStatus,
   PhotoIntervalSeconds,
   PhotoTransition,
   StatusResponse,
 } from './types'
-import { readStoredBoolean } from './utils/time'
+import { getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
 import './App.css'
 
-type PageView = 'clock' | 'alarms' | 'settings'
-type DisplayMode = 'clock' | 'picture-frame'
+type PageView = 'home' | 'alarms' | 'settings' | 'debug'
 
 const DEFAULT_MQTT_STATUS: MqttStatus = {
   connected: false,
   status: 'disconnected',
-}
-
-function readStoredDisplayMode(): DisplayMode {
-  try {
-    const raw = localStorage.getItem('alarmClock.displayMode')
-    return raw === 'picture-frame' ? 'picture-frame' : 'clock'
-  } catch {
-    return 'clock'
-  }
 }
 
 function readStoredPhotoTransition(): PhotoTransition {
@@ -58,6 +50,29 @@ function readStoredPhotoIntervalSeconds(): PhotoIntervalSeconds {
   }
 }
 
+function readStoredIdleTimeoutSeconds(): IdleTimeoutSeconds {
+  try {
+    const raw = localStorage.getItem('alarmClock.idleTimeoutSeconds')
+    if (raw === null) return 30
+    const parsed = Number(raw)
+    if (parsed === 0 || parsed === 15 || parsed === 30 || parsed === 60 || parsed === 120) {
+      return parsed
+    }
+    return 30
+  } catch {
+    return 30
+  }
+}
+
+function readStoredIdleBehavior(): IdleBehavior {
+  try {
+    const raw = localStorage.getItem('alarmClock.idleBehavior')
+    return raw === 'clock-date' ? 'clock-date' : 'photo-only'
+  } catch {
+    return 'photo-only'
+  }
+}
+
 export default function App() {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -66,17 +81,22 @@ export default function App() {
   const [isBackendConnected, setIsBackendConnected] = useState(false)
   const [mqttStatus, setMqttStatus] = useState<MqttStatus>(DEFAULT_MQTT_STATUS)
 
-  const [activePage, setActivePage] = useState<PageView>('clock')
-  const [displayMode, setDisplayMode] = useState<DisplayMode>(() => readStoredDisplayMode())
+  const [activePage, setActivePage] = useState<PageView>('home')
+  const [isIdle, setIsIdle] = useState(false)
 
   // Persisted settings
   const [is24Hour, setIs24Hour] = useState(() => readStoredBoolean('alarmClock.is24Hour', false))
+  const [debugMode, setDebugMode] = useState(() => readStoredBoolean('alarmClock.debugMode', false))
   const [photoTransition, setPhotoTransition] = useState<PhotoTransition>(() =>
     readStoredPhotoTransition()
   )
   const [photoIntervalSeconds, setPhotoIntervalSeconds] = useState<PhotoIntervalSeconds>(() =>
     readStoredPhotoIntervalSeconds()
   )
+  const [idleTimeoutSeconds, setIdleTimeoutSeconds] = useState<IdleTimeoutSeconds>(() =>
+    readStoredIdleTimeoutSeconds()
+  )
+  const [idleBehavior, setIdleBehavior] = useState<IdleBehavior>(() => readStoredIdleBehavior())
 
   useEffect(() => {
     try {
@@ -88,11 +108,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('alarmClock.displayMode', displayMode)
+      localStorage.setItem('alarmClock.debugMode', String(debugMode))
     } catch {
       // Ignore storage errors in restricted environments
     }
-  }, [displayMode])
+  }, [debugMode])
 
   useEffect(() => {
     try {
@@ -110,6 +130,22 @@ export default function App() {
     }
   }, [photoIntervalSeconds])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.idleTimeoutSeconds', String(idleTimeoutSeconds))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [idleTimeoutSeconds])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.idleBehavior', idleBehavior)
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [idleBehavior])
+
   // Local live clock ticker
   useEffect(() => {
     const timer = setInterval(() => {
@@ -117,6 +153,35 @@ export default function App() {
     }, 1000)
     return () => clearInterval(timer)
   }, [])
+
+  // Inactivity timer: hide overlay UI on the home screen after idleTimeoutSeconds (0 = never)
+  useEffect(() => {
+    if (activePage !== 'home' || activeDisplay.type !== 'clock' || idleTimeoutSeconds === 0) {
+      setIsIdle(false)
+      return
+    }
+
+    const timeoutMs = idleTimeoutSeconds * 1000
+    let timeoutId = window.setTimeout(() => setIsIdle(true), timeoutMs)
+
+    const resetTimer = () => {
+      setIsIdle(false)
+      window.clearTimeout(timeoutId)
+      timeoutId = window.setTimeout(() => setIsIdle(true), timeoutMs)
+    }
+
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'touchstart', 'mousemove', 'keydown']
+    for (const evt of events) {
+      window.addEventListener(evt, resetTimer, { passive: true })
+    }
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      for (const evt of events) {
+        window.removeEventListener(evt, resetTimer)
+      }
+    }
+  }, [activePage, activeDisplay.type, idleTimeoutSeconds])
 
   const fetchAlarms = async () => {
     try {
@@ -184,6 +249,18 @@ export default function App() {
     }
   }
 
+  const skipNextAlarm = async (id: string) => {
+    try {
+      const res = await fetch(`/api/alarms/${id}/skip-next`, { method: 'POST' })
+      if (res.ok) {
+        const updated = await res.json()
+        setAlarms((prev) => prev.map((a) => (a.id === id ? updated : a)))
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   const deleteAlarm = async (id: string) => {
     try {
       const res = await fetch(`/api/alarms/${id}`, { method: 'DELETE' })
@@ -195,7 +272,13 @@ export default function App() {
     }
   }
 
-  const addAlarm = async (alarm: { time: string; label: string; days: string[] }) => {
+  const addAlarm = async (alarm: {
+    time: string
+    label: string
+    days: string[]
+    bed_shaker: boolean
+    require_puzzle: boolean
+  }) => {
     try {
       const res = await fetch('/api/alarms', {
         method: 'POST',
@@ -205,6 +288,8 @@ export default function App() {
           label: alarm.label,
           days: alarm.days,
           enabled: true,
+          bed_shaker: alarm.bed_shaker,
+          require_puzzle: alarm.require_puzzle,
         }),
       })
       if (res.ok) {
@@ -216,6 +301,25 @@ export default function App() {
       console.error(err)
     }
     return false
+  }
+
+  const updateAlarmOptions = async (
+    id: string,
+    updates: { bed_shaker?: boolean; require_puzzle?: boolean }
+  ) => {
+    try {
+      const res = await fetch(`/api/alarms/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      })
+      if (res.ok) {
+        const updated = await res.json()
+        setAlarms((prev) => prev.map((a) => (a.id === id ? updated : a)))
+      }
+    } catch (err) {
+      console.error(err)
+    }
   }
 
   const dismissAlarm = async () => {
@@ -234,20 +338,40 @@ export default function App() {
     setActiveDisplay({ type: 'clock' })
   }
 
+  const triggerDebugAlarm = async (options: {
+    bed_shaker: boolean
+    require_puzzle: boolean
+  }) => {
+    const params = new URLSearchParams({
+      bed_shaker: String(options.bed_shaker),
+      require_puzzle: String(options.require_puzzle),
+    })
+    const res = await fetch(`/api/alarms/active/trigger?${params.toString()}`, {
+      method: 'POST',
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data.alarm) {
+        setActiveDisplay({ type: 'alarm', alarm: data.alarm })
+      }
+    }
+  }
+
   const enabledAlarmsCount = useMemo(
     () => alarms.filter((a) => a.enabled).length,
     [alarms]
   )
 
-  const nextAlarm = useMemo(() => {
-    const enabledAlarms = alarms.filter((a) => a.enabled)
-    if (!enabledAlarms.length) return null
-    return [...enabledAlarms].sort((a, b) => a.time.localeCompare(b.time))[0]
-  }, [alarms])
+  const currentMinuteKey = `${currentTime.getDay()}-${currentTime.getHours()}-${currentTime.getMinutes()}`
+
+  const nextAlarm = useMemo(
+    () => getNextUpcomingAlarm(alarms, currentTime),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alarms, currentMinuteKey]
+  )
 
   const hoursRaw = currentTime.getHours()
   const minutes = String(currentTime.getMinutes()).padStart(2, '0')
-  const seconds = String(currentTime.getSeconds()).padStart(2, '0')
   const ampm = hoursRaw >= 12 ? 'PM' : 'AM'
   const displayHours = is24Hour
     ? String(hoursRaw).padStart(2, '0')
@@ -260,47 +384,37 @@ export default function App() {
     year: 'numeric',
   })
 
-  const toggleDisplayMode = () => {
-    setDisplayMode((prev) => (prev === 'clock' ? 'picture-frame' : 'clock'))
-  }
+  const hideHomeChrome = isIdle && activePage === 'home' && activeDisplay.type === 'clock'
 
   return (
     <div className="clock-container">
-      <header className="top-bar">
+      <header className={`top-bar ${hideHomeChrome ? 'top-bar-hidden' : ''}`}>
         <div className="top-bar-left">
-          {activePage !== 'clock' && (
+          {activePage !== 'home' ? (
             <button
               type="button"
               className="touch-btn touch-btn-secondary"
-              onClick={() => setActivePage('clock')}
+              onClick={() => setActivePage('home')}
             >
               <ArrowLeft size={24} />
-              <span>Back to Clock</span>
+              <span>Back</span>
             </button>
+          ) : (
+            debugMode && (
+              <button
+                type="button"
+                className="touch-btn touch-btn-secondary"
+                onClick={() => setActivePage('debug')}
+                aria-label="Open Debug Area"
+              >
+                <Bug size={24} />
+                <span>Debug</span>
+              </button>
+            )
           )}
         </div>
 
         <div className="nav-actions">
-          {activePage === 'clock' && (
-            <button
-              type="button"
-              className="touch-btn touch-btn-secondary touch-btn-icon-only"
-              onClick={toggleDisplayMode}
-              aria-label={
-                displayMode === 'clock'
-                  ? 'Switch to Picture Frame Mode'
-                  : 'Switch to Alarm Clock Mode'
-              }
-              title={
-                displayMode === 'clock'
-                  ? 'Switch to Picture Frame Mode'
-                  : 'Switch to Alarm Clock Mode'
-              }
-            >
-              {displayMode === 'clock' ? <ImageIcon size={26} /> : <Clock size={26} />}
-            </button>
-          )}
-
           {activePage !== 'settings' && (
             <button
               type="button"
@@ -315,34 +429,22 @@ export default function App() {
         </div>
       </header>
 
-      {activePage === 'clock' &&
-        (displayMode === 'clock' ? (
-          <ClockPage
-            displayHours={displayHours}
-            minutes={minutes}
-            seconds={seconds}
-            ampm={ampm}
-            dateString={dateString}
-            is24Hour={is24Hour}
-            nextAlarm={nextAlarm}
-            enabledAlarmsCount={enabledAlarmsCount}
-            onOpenAlarms={() => setActivePage('alarms')}
-          />
-        ) : (
-          <PictureFramePage
-            photos={photos}
-            photoTransition={photoTransition}
-            photoIntervalSeconds={photoIntervalSeconds}
-            displayHours={displayHours}
-            minutes={minutes}
-            ampm={ampm}
-            dateString={dateString}
-            is24Hour={is24Hour}
-            nextAlarm={nextAlarm}
-            enabledAlarmsCount={enabledAlarmsCount}
-            onOpenAlarms={() => setActivePage('alarms')}
-          />
-        ))}
+      {activePage === 'home' && (
+        <PictureFramePage
+          photos={photos}
+          photoTransition={photoTransition}
+          photoIntervalSeconds={photoIntervalSeconds}
+          isIdle={hideHomeChrome}
+          idleBehavior={idleBehavior}
+          displayHours={displayHours}
+          minutes={minutes}
+          ampm={ampm}
+          dateString={dateString}
+          is24Hour={is24Hour}
+          nextAlarm={nextAlarm}
+          onOpenAlarms={() => setActivePage('alarms')}
+        />
+      )}
 
       {activePage === 'alarms' && (
         <AlarmsPage
@@ -350,6 +452,8 @@ export default function App() {
           enabledAlarmsCount={enabledAlarmsCount}
           is24Hour={is24Hour}
           onToggleAlarm={toggleAlarm}
+          onSkipNextAlarm={skipNextAlarm}
+          onUpdateAlarmOptions={updateAlarmOptions}
           onDeleteAlarm={deleteAlarm}
           onAddAlarm={addAlarm}
         />
@@ -360,13 +464,21 @@ export default function App() {
           is24Hour={is24Hour}
           photoTransition={photoTransition}
           photoIntervalSeconds={photoIntervalSeconds}
+          idleTimeoutSeconds={idleTimeoutSeconds}
+          idleBehavior={idleBehavior}
+          debugMode={debugMode}
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
           onChange24Hour={setIs24Hour}
           onChangePhotoTransition={setPhotoTransition}
           onChangePhotoIntervalSeconds={setPhotoIntervalSeconds}
+          onChangeIdleTimeoutSeconds={setIdleTimeoutSeconds}
+          onChangeIdleBehavior={setIdleBehavior}
+          onChangeDebugMode={setDebugMode}
         />
       )}
+
+      {activePage === 'debug' && <DebugPage onTriggerAlarm={triggerDebugAlarm} />}
 
       <ActiveOverlays
         activeDisplay={activeDisplay}

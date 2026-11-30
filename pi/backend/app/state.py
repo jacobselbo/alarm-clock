@@ -1,10 +1,13 @@
 import asyncio
+import logging
 from datetime import datetime, timedelta
 from sqlmodel import Session, select
 
 from app.database import engine
 from app.models.alarm import Alarm, AlarmRead
 from app.models.command import ActiveDisplayState
+
+logger = logging.getLogger("app.state")
 
 active_display: ActiveDisplayState = ActiveDisplayState()
 last_triggered_minute: str = ""
@@ -46,16 +49,29 @@ async def alarm_checker_loop():
                         Alarm.time == current_time_str,
                     )
                     matching_alarms = session.exec(statement).all()
+                    today_str = now.strftime("%Y-%m-%d")
                     for alarm in matching_alarms:
-                        if current_day in alarm.days:
+                        is_one_time = len(alarm.days) == 0
+                        if is_one_time or current_day in alarm.days:
+                            if alarm.skip_date == today_str:
+                                last_triggered_minute = current_time_str
+                                alarm.skip_date = None
+                                session.add(alarm)
+                                session.commit()
+                                continue
                             last_triggered_minute = current_time_str
+                            alarm_read = AlarmRead.model_validate(alarm)
+                            if is_one_time:
+                                alarm.enabled = False
+                                session.add(alarm)
+                                session.commit()
                             active_display = ActiveDisplayState(
                                 type="alarm",
-                                alarm=AlarmRead.model_validate(alarm),
+                                alarm=alarm_read,
                                 expires_at=(now + timedelta(minutes=5)).isoformat(),
                             )
                             break
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Error in alarm_checker_loop: %s", exc)
 
         await asyncio.sleep(1)

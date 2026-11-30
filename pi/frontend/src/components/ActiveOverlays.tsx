@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Bell } from 'lucide-react'
 import type { ActiveDisplayState } from '../types'
 import { formatAlarmTime } from '../utils/time'
+import { AlarmPuzzle } from './AlarmPuzzle'
 import './ActiveOverlays.css'
 
 interface ActiveOverlaysProps {
@@ -20,8 +22,30 @@ export function ActiveOverlays({
   onDismissAlarm,
   onDismissCommand,
 }: ActiveOverlaysProps) {
+  const [showPuzzle, setShowPuzzle] = useState(false)
+
   if (activeDisplay.type === 'clock') {
     return null
+  }
+
+  const requiresPuzzle = Boolean(activeDisplay.alarm?.require_puzzle)
+
+  const handleDismissClick = () => {
+    if (requiresPuzzle) {
+      setShowPuzzle(true)
+      return
+    }
+    onDismissAlarm()
+  }
+
+  const handlePuzzleSolved = () => {
+    setShowPuzzle(false)
+    onDismissAlarm()
+  }
+
+  const handleSnooze = () => {
+    setShowPuzzle(false)
+    onSnoozeAlarm()
   }
 
   return (
@@ -29,7 +53,7 @@ export function ActiveOverlays({
       {activeDisplay.type === 'alarm' && (
         <div className="overlay-container">
           <div className="alarm-ringing-card">
-            <Bell size={72} className="ringing-bell-icon" />
+            <Bell size={64} className="ringing-bell-icon" />
             <div className="alarm-ringing-time">
               {activeDisplay.alarm?.time
                 ? formatAlarmTime(activeDisplay.alarm.time, is24Hour)
@@ -38,14 +62,22 @@ export function ActiveOverlays({
             <div className="alarm-ringing-label">
               {activeDisplay.alarm?.label || 'Alarm Ringing!'}
             </div>
-            <div className="alarm-actions">
-              <button type="button" className="btn-snooze" onClick={onSnoozeAlarm}>
-                Snooze (+9 min)
-              </button>
-              <button type="button" className="btn-dismiss" onClick={onDismissAlarm}>
-                Dismiss
-              </button>
-            </div>
+
+            {showPuzzle ? (
+              <AlarmPuzzle
+                onSolved={handlePuzzleSolved}
+                onCancel={() => setShowPuzzle(false)}
+              />
+            ) : (
+              <div className="alarm-actions">
+                <button type="button" className="btn-snooze" onClick={handleSnooze}>
+                  Snooze
+                </button>
+                <button type="button" className="btn-dismiss" onClick={handleDismissClick}>
+                  {requiresPuzzle ? 'Solve Puzzle to Dismiss' : 'Dismiss'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

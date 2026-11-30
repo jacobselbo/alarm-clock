@@ -5,6 +5,9 @@ export interface Alarm {
   days: string[] // ["mon", "tue", ...]
   enabled: boolean
   sound?: string
+  bed_shaker?: boolean
+  require_puzzle?: boolean
+  skip_date?: string | null
 }
 
 export interface MessageCommand {
@@ -31,6 +34,8 @@ export interface ActiveDisplayState {
 
 export type PhotoTransition = 'fade' | 'slide' | 'zoom' | 'none'
 export type PhotoIntervalSeconds = 10 | 15 | 30 | 60
+export type IdleTimeoutSeconds = 15 | 30 | 60 | 120 | 0
+export type IdleBehavior = 'photo-only' | 'clock-date'
 
 export interface BackgroundPhoto {
   id: string

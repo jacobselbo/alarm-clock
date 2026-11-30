@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { AlarmClock, Bell, Plus, Trash2 } from 'lucide-react'
+import { AlarmClock, Bell, CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
 import type { Alarm } from '../types'
 import { ALL_DAYS, formatAlarmTime } from '../utils/time'
 import './AlarmsPage.css'
@@ -9,8 +9,19 @@ interface AlarmsPageProps {
   enabledAlarmsCount: number
   is24Hour: boolean
   onToggleAlarm: (id: string) => void
+  onSkipNextAlarm: (id: string) => void
+  onUpdateAlarmOptions: (
+    id: string,
+    updates: { bed_shaker?: boolean; require_puzzle?: boolean }
+  ) => void
   onDeleteAlarm: (id: string) => void
-  onAddAlarm: (alarm: { time: string; label: string; days: string[] }) => Promise<boolean>
+  onAddAlarm: (alarm: {
+    time: string
+    label: string
+    days: string[]
+    bed_shaker: boolean
+    require_puzzle: boolean
+  }) => Promise<boolean>
 }
 
 export function AlarmsPage({
@@ -18,12 +29,16 @@ export function AlarmsPage({
   enabledAlarmsCount,
   is24Hour,
   onToggleAlarm,
+  onSkipNextAlarm,
+  onUpdateAlarmOptions,
   onDeleteAlarm,
   onAddAlarm,
 }: AlarmsPageProps) {
   const [newTime, setNewTime] = useState('07:00')
   const [newLabel, setNewLabel] = useState('Morning Alarm')
   const [newDays, setNewDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
+  const [newBedShaker, setNewBedShaker] = useState(false)
+  const [newRequirePuzzle, setNewRequirePuzzle] = useState(false)
 
   const toggleDay = (day: string) => {
     setNewDays((prev) =>
@@ -37,9 +52,13 @@ export function AlarmsPage({
       time: newTime,
       label: newLabel || 'Alarm',
       days: newDays,
+      bed_shaker: newBedShaker,
+      require_puzzle: newRequirePuzzle,
     })
     if (created) {
       setNewLabel('Alarm')
+      setNewBedShaker(false)
+      setNewRequirePuzzle(false)
     }
   }
 
@@ -72,13 +91,60 @@ export function AlarmsPage({
                   key={alarm.id}
                   className={`alarm-card ${alarm.enabled ? '' : 'disabled'}`}
                 >
-                  <div>
+                  <div className="alarm-info-col">
                     <div className="alarm-info-time">
                       {formatAlarmTime(alarm.time, is24Hour)}
                     </div>
                     <div className="alarm-info-label">{alarm.label}</div>
                     <div className="alarm-info-days">
-                      {alarm.days.length === 7 ? 'Every day' : alarm.days.join(', ')}
+                      {alarm.days.length === 0
+                        ? 'Once'
+                        : alarm.days.length === 7
+                          ? 'Every day'
+                          : alarm.days.join(', ')}
+                    </div>
+                    <div className="alarm-option-chips">
+                      <button
+                        type="button"
+                        className={`alarm-option-chip ${alarm.bed_shaker ? 'active' : ''}`}
+                        aria-pressed={Boolean(alarm.bed_shaker)}
+                        onClick={() =>
+                          onUpdateAlarmOptions(alarm.id, {
+                            bed_shaker: !alarm.bed_shaker,
+                          })
+                        }
+                      >
+                        <Vibrate size={18} />
+                        <span>Bed Shaker</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`alarm-option-chip ${alarm.require_puzzle ? 'active' : ''}`}
+                        aria-pressed={Boolean(alarm.require_puzzle)}
+                        onClick={() =>
+                          onUpdateAlarmOptions(alarm.id, {
+                            require_puzzle: !alarm.require_puzzle,
+                          })
+                        }
+                      >
+                        <Puzzle size={18} />
+                        <span>Puzzle</span>
+                      </button>
+                      {alarm.days.length > 0 && alarm.enabled && (
+                        <button
+                          type="button"
+                          className={`alarm-option-chip ${
+                            alarm.skip_date ? 'active-skip' : ''
+                          }`}
+                          aria-pressed={Boolean(alarm.skip_date)}
+                          onClick={() => onSkipNextAlarm(alarm.id)}
+                        >
+                          <CalendarOff size={18} />
+                          <span>
+                            {alarm.skip_date ? `Skipping ${alarm.skip_date}` : 'Skip Next'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="alarm-card-actions">
@@ -141,6 +207,33 @@ export function AlarmsPage({
                     {d.label}
                   </button>
                 ))}
+              </div>
+            </div>
+            <div className="form-group">
+              <label>Alarm Options</label>
+              <div className="alarm-option-chips">
+                <button
+                  type="button"
+                  className={`alarm-option-chip alarm-option-chip-lg ${
+                    newBedShaker ? 'active' : ''
+                  }`}
+                  aria-pressed={newBedShaker}
+                  onClick={() => setNewBedShaker((prev) => !prev)}
+                >
+                  <Vibrate size={20} />
+                  <span>Bed Shaker</span>
+                </button>
+                <button
+                  type="button"
+                  className={`alarm-option-chip alarm-option-chip-lg ${
+                    newRequirePuzzle ? 'active' : ''
+                  }`}
+                  aria-pressed={newRequirePuzzle}
+                  onClick={() => setNewRequirePuzzle((prev) => !prev)}
+                >
+                  <Puzzle size={20} />
+                  <span>Dismiss Puzzle</span>
+                </button>
               </div>
             </div>
             <button type="submit" className="touch-btn touch-btn-primary">

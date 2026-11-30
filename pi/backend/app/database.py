@@ -17,6 +17,8 @@ engine = create_engine(sqlite_url, echo=False, connect_args=connect_args)
 
 
 def init_db() -> None:
+    # NOTE: No schema migrations are performed here because this app is not deployed yet.
+    # If model columns change during development, remove data/alarm_clock.db so create_all() recreates it.
     SQLModel.metadata.create_all(engine)
 
     # Seed default alarms if table is empty

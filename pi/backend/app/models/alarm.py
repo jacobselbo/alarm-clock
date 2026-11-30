@@ -13,6 +13,9 @@ class AlarmBase(SQLModel):
     )
     enabled: bool = Field(default=True, index=True)
     sound: str = Field(default="chime")
+    bed_shaker: bool = Field(default=False)
+    require_puzzle: bool = Field(default=False)
+    skip_date: Optional[str] = Field(default=None)
 
 
 class Alarm(AlarmBase, table=True):
@@ -31,6 +34,9 @@ class AlarmCreate(SQLModel):
     days: List[str] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
     enabled: bool = True
     sound: str = "chime"
+    bed_shaker: bool = False
+    require_puzzle: bool = False
+    skip_date: Optional[str] = None
 
 
 class AlarmRead(AlarmBase):
@@ -43,3 +49,6 @@ class AlarmUpdate(SQLModel):
     days: Optional[List[str]] = None
     enabled: Optional[bool] = None
     sound: Optional[str] = None
+    bed_shaker: Optional[bool] = None
+    require_puzzle: Optional[bool] = None
+    skip_date: Optional[str] = None

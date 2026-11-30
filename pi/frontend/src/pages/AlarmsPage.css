@@ -49,6 +49,54 @@
   opacity: 0.55;
 }
 
+.alarm-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.alarm-option-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.alarm-option-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.alarm-option-chip-lg {
+  flex: 1;
+  justify-content: center;
+  min-height: 52px;
+  font-size: 1rem;
+}
+
+.alarm-option-chip.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+
+.alarm-option-chip.active-skip {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
 .alarm-info-time {
   font-size: 2rem;
   font-weight: 700;

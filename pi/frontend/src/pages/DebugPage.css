@@ -1,0 +1,62 @@
+.debug-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.debug-description {
+  font-size: 1rem;
+  color: #94a3b8;
+  margin-top: -6px;
+}
+
+.debug-options-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.debug-option-btn {
+  flex: 1;
+  min-width: 180px;
+  min-height: 58px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.debug-option-btn.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+
+.debug-trigger-btn {
+  min-height: 74px;
+  border-radius: 20px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+  border-color: rgba(252, 165, 165, 0.4);
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgba(239, 68, 68, 0.35);
+}
+
+.debug-trigger-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #b91c1c 0%, #dc2626 100%);
+}
+
+.debug-trigger-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

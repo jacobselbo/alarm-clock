@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlarmClock, Bell } from 'lucide-react'
-import type { Alarm, BackgroundPhoto, PhotoTransition } from '../types'
+import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition } from '../types'
 import { formatAlarmTime } from '../utils/time'
 import './PictureFramePage.css'
 
@@ -8,13 +8,14 @@ interface PictureFramePageProps {
   photos: BackgroundPhoto[]
   photoTransition: PhotoTransition
   photoIntervalSeconds: number
+  isIdle: boolean
+  idleBehavior: IdleBehavior
   displayHours: string
   minutes: string
   ampm: string
   dateString: string
   is24Hour: boolean
   nextAlarm: Alarm | null
-  enabledAlarmsCount: number
   onOpenAlarms: () => void
 }
 
@@ -22,13 +23,14 @@ export function PictureFramePage({
   photos,
   photoTransition,
   photoIntervalSeconds,
+  isIdle,
+  idleBehavior,
   displayHours,
   minutes,
   ampm,
   dateString,
   is24Hour,
   nextAlarm,
-  enabledAlarmsCount,
   onOpenAlarms,
 }: PictureFramePageProps) {
   const [photoIndex, setPhotoIndex] = useState(0)
@@ -42,6 +44,8 @@ export function PictureFramePage({
   }, [photos.length, photoIntervalSeconds])
 
   const currentPhoto = photos.length > 0 ? photos[photoIndex % photos.length] : null
+  const hideAllOverlay = isIdle && idleBehavior === 'photo-only'
+  const hideControlsOnly = isIdle && idleBehavior === 'clock-date'
 
   return (
     <main className="picture-frame-page">
@@ -53,12 +57,12 @@ export function PictureFramePage({
             alt={currentPhoto.caption}
             className={`picture-frame-img transition-${photoTransition}`}
           />
-          <div className="picture-frame-scrim" />
+          <div className={`picture-frame-scrim ${hideAllOverlay ? 'idle-hidden' : ''}`} />
         </div>
       )}
 
-      <div className="picture-frame-overlay">
-        <div className="picture-frame-info">
+      <div className={`picture-frame-overlay ${hideAllOverlay ? 'idle-hidden' : ''}`}>
+        <div className={`picture-frame-info ${hideControlsOnly ? 'picture-frame-info-lowered' : ''}`}>
           <div className="picture-frame-time">
             <span>
               {displayHours}:{minutes}
@@ -66,7 +70,7 @@ export function PictureFramePage({
             {!is24Hour && <span className="picture-frame-ampm">{ampm}</span>}
           </div>
           <div className="picture-frame-date">{dateString}</div>
-          <div className="picture-frame-meta">
+          <div className={`picture-frame-meta ${hideControlsOnly ? 'idle-hidden' : ''}`}>
             {currentPhoto && (
               <span className="picture-frame-caption">{currentPhoto.caption}</span>
             )}
@@ -79,7 +83,7 @@ export function PictureFramePage({
           </div>
         </div>
 
-        <div className="picture-frame-actions">
+        <div className={`picture-frame-actions ${hideControlsOnly ? 'idle-hidden' : ''}`}>
           <button
             type="button"
             className="touch-btn touch-btn-alarm-cta"
@@ -87,7 +91,6 @@ export function PictureFramePage({
           >
             <AlarmClock size={30} />
             <span>Alarms</span>
-            <span className="alarm-count-badge">{enabledAlarmsCount}</span>
           </button>
         </div>
       </div>
