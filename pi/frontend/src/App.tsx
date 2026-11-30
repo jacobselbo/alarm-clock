@@ -1,32 +1,81 @@
 import { useEffect, useState, useMemo } from 'react'
-import { ArrowLeft, Radio, Settings } from 'lucide-react'
+import { ArrowLeft, Clock, Image as ImageIcon, Settings } from 'lucide-react'
 import { ActiveOverlays } from './components/ActiveOverlays'
-import { ServerSimulatorDrawer } from './components/ServerSimulatorDrawer'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { ClockPage } from './pages/ClockPage'
+import { PictureFramePage } from './pages/PictureFramePage'
 import { SettingsPage } from './pages/SettingsPage'
-import type { Alarm, ActiveDisplayState, StatusResponse } from './types'
-import { readStoredBoolean, readStoredNumber } from './utils/time'
+import type {
+  Alarm,
+  ActiveDisplayState,
+  BackgroundPhoto,
+  MqttStatus,
+  PhotoIntervalSeconds,
+  PhotoTransition,
+  StatusResponse,
+} from './types'
+import { readStoredBoolean } from './utils/time'
 import './App.css'
 
 type PageView = 'clock' | 'alarms' | 'settings'
+type DisplayMode = 'clock' | 'picture-frame'
+
+const DEFAULT_MQTT_STATUS: MqttStatus = {
+  connected: false,
+  status: 'disconnected',
+}
+
+function readStoredDisplayMode(): DisplayMode {
+  try {
+    const raw = localStorage.getItem('alarmClock.displayMode')
+    return raw === 'picture-frame' ? 'picture-frame' : 'clock'
+  } catch {
+    return 'clock'
+  }
+}
+
+function readStoredPhotoTransition(): PhotoTransition {
+  try {
+    const raw = localStorage.getItem('alarmClock.photoTransition')
+    if (raw === 'fade' || raw === 'slide' || raw === 'zoom' || raw === 'none') {
+      return raw
+    }
+    return 'fade'
+  } catch {
+    return 'fade'
+  }
+}
+
+function readStoredPhotoIntervalSeconds(): PhotoIntervalSeconds {
+  try {
+    const raw = Number(localStorage.getItem('alarmClock.photoIntervalSeconds'))
+    if (raw === 10 || raw === 15 || raw === 30 || raw === 60) {
+      return raw
+    }
+    return 15
+  } catch {
+    return 15
+  }
+}
 
 export default function App() {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [alarms, setAlarms] = useState<Alarm[]>([])
+  const [photos, setPhotos] = useState<BackgroundPhoto[]>([])
   const [activeDisplay, setActiveDisplay] = useState<ActiveDisplayState>({ type: 'clock' })
   const [isBackendConnected, setIsBackendConnected] = useState(false)
+  const [mqttStatus, setMqttStatus] = useState<MqttStatus>(DEFAULT_MQTT_STATUS)
 
   const [activePage, setActivePage] = useState<PageView>('clock')
-  const [showCommandDrawer, setShowCommandDrawer] = useState(false)
+  const [displayMode, setDisplayMode] = useState<DisplayMode>(() => readStoredDisplayMode())
 
   // Persisted settings
   const [is24Hour, setIs24Hour] = useState(() => readStoredBoolean('alarmClock.is24Hour', false))
-  const [alarmVolume, setAlarmVolume] = useState(() =>
-    readStoredNumber('alarmClock.alarmVolume', 80, 0, 100)
+  const [photoTransition, setPhotoTransition] = useState<PhotoTransition>(() =>
+    readStoredPhotoTransition()
   )
-  const [brightness, setBrightness] = useState(() =>
-    readStoredNumber('alarmClock.brightness', 100, 10, 100)
+  const [photoIntervalSeconds, setPhotoIntervalSeconds] = useState<PhotoIntervalSeconds>(() =>
+    readStoredPhotoIntervalSeconds()
   )
 
   useEffect(() => {
@@ -39,19 +88,27 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('alarmClock.alarmVolume', String(alarmVolume))
+      localStorage.setItem('alarmClock.displayMode', displayMode)
     } catch {
-      // Ignore storage errors
+      // Ignore storage errors in restricted environments
     }
-  }, [alarmVolume])
+  }, [displayMode])
 
   useEffect(() => {
     try {
-      localStorage.setItem('alarmClock.brightness', String(brightness))
+      localStorage.setItem('alarmClock.photoTransition', photoTransition)
     } catch {
-      // Ignore storage errors
+      // Ignore storage errors in restricted environments
     }
-  }, [brightness])
+  }, [photoTransition])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.photoIntervalSeconds', String(photoIntervalSeconds))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [photoIntervalSeconds])
 
   // Local live clock ticker
   useEffect(() => {
@@ -73,9 +130,22 @@ export default function App() {
     }
   }
 
+  const fetchPhotos = async () => {
+    try {
+      const res = await fetch('/api/photos')
+      if (res.ok) {
+        const data = await res.json()
+        setPhotos(data)
+      }
+    } catch (e) {
+      console.warn('Failed to fetch background photos:', e)
+    }
+  }
+
   // Poll Backend Status
   useEffect(() => {
     fetchAlarms()
+    fetchPhotos()
 
     const pollStatus = async () => {
       try {
@@ -84,11 +154,16 @@ export default function App() {
           const data: StatusResponse = await res.json()
           setActiveDisplay(data.display)
           setIsBackendConnected(true)
+          if (data.mqtt) {
+            setMqttStatus(data.mqtt)
+          }
         } else {
           setIsBackendConnected(false)
+          setMqttStatus(DEFAULT_MQTT_STATUS)
         }
       } catch {
         setIsBackendConnected(false)
+        setMqttStatus(DEFAULT_MQTT_STATUS)
       }
     }
 
@@ -185,18 +260,15 @@ export default function App() {
     year: 'numeric',
   })
 
-  const brightnessDimOpacity = Math.max(0, Math.min(0.85, ((100 - brightness) / 100) * 0.94))
+  const toggleDisplayMode = () => {
+    setDisplayMode((prev) => (prev === 'clock' ? 'picture-frame' : 'clock'))
+  }
 
   return (
     <div className="clock-container">
       <header className="top-bar">
         <div className="top-bar-left">
-          {activePage === 'clock' ? (
-            <div className="pi-status-badge">
-              <span className={`status-dot ${isBackendConnected ? '' : 'offline'}`} />
-              <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
-            </div>
-          ) : (
+          {activePage !== 'clock' && (
             <button
               type="button"
               className="touch-btn touch-btn-secondary"
@@ -212,48 +284,65 @@ export default function App() {
           {activePage === 'clock' && (
             <button
               type="button"
-              className={`touch-btn touch-btn-secondary ${showCommandDrawer ? 'active' : ''}`}
-              onClick={() => setShowCommandDrawer((prev) => !prev)}
-              title="Simulate Remote Server Commands"
+              className="touch-btn touch-btn-secondary touch-btn-icon-only"
+              onClick={toggleDisplayMode}
+              aria-label={
+                displayMode === 'clock'
+                  ? 'Switch to Picture Frame Mode'
+                  : 'Switch to Alarm Clock Mode'
+              }
+              title={
+                displayMode === 'clock'
+                  ? 'Switch to Picture Frame Mode'
+                  : 'Switch to Alarm Clock Mode'
+              }
             >
-              <Radio size={22} />
-              <span>Server Sim</span>
+              {displayMode === 'clock' ? <ImageIcon size={26} /> : <Clock size={26} />}
             </button>
           )}
 
           {activePage !== 'settings' && (
             <button
               type="button"
-              className="touch-btn touch-btn-secondary"
-              onClick={() => {
-                setShowCommandDrawer(false)
-                setActivePage('settings')
-              }}
+              className="touch-btn touch-btn-secondary touch-btn-icon-only"
+              onClick={() => setActivePage('settings')}
               aria-label="Open Settings"
+              title="Settings"
             >
-              <Settings size={24} />
-              <span>Settings</span>
+              <Settings size={26} />
             </button>
           )}
         </div>
       </header>
 
-      {activePage === 'clock' && (
-        <ClockPage
-          displayHours={displayHours}
-          minutes={minutes}
-          seconds={seconds}
-          ampm={ampm}
-          dateString={dateString}
-          is24Hour={is24Hour}
-          nextAlarm={nextAlarm}
-          enabledAlarmsCount={enabledAlarmsCount}
-          onOpenAlarms={() => {
-            setShowCommandDrawer(false)
-            setActivePage('alarms')
-          }}
-        />
-      )}
+      {activePage === 'clock' &&
+        (displayMode === 'clock' ? (
+          <ClockPage
+            displayHours={displayHours}
+            minutes={minutes}
+            seconds={seconds}
+            ampm={ampm}
+            dateString={dateString}
+            is24Hour={is24Hour}
+            nextAlarm={nextAlarm}
+            enabledAlarmsCount={enabledAlarmsCount}
+            onOpenAlarms={() => setActivePage('alarms')}
+          />
+        ) : (
+          <PictureFramePage
+            photos={photos}
+            photoTransition={photoTransition}
+            photoIntervalSeconds={photoIntervalSeconds}
+            displayHours={displayHours}
+            minutes={minutes}
+            ampm={ampm}
+            dateString={dateString}
+            is24Hour={is24Hour}
+            nextAlarm={nextAlarm}
+            enabledAlarmsCount={enabledAlarmsCount}
+            onOpenAlarms={() => setActivePage('alarms')}
+          />
+        ))}
 
       {activePage === 'alarms' && (
         <AlarmsPage
@@ -268,12 +357,14 @@ export default function App() {
 
       {activePage === 'settings' && (
         <SettingsPage
-          alarmVolume={alarmVolume}
-          brightness={brightness}
           is24Hour={is24Hour}
-          onChangeVolume={setAlarmVolume}
-          onChangeBrightness={setBrightness}
+          photoTransition={photoTransition}
+          photoIntervalSeconds={photoIntervalSeconds}
+          isBackendConnected={isBackendConnected}
+          mqttStatus={mqttStatus}
           onChange24Hour={setIs24Hour}
+          onChangePhotoTransition={setPhotoTransition}
+          onChangePhotoIntervalSeconds={setPhotoIntervalSeconds}
         />
       )}
 
@@ -285,18 +376,6 @@ export default function App() {
         onDismissAlarm={dismissAlarm}
         onDismissCommand={dismissCommand}
       />
-
-      {showCommandDrawer && (
-        <ServerSimulatorDrawer onClose={() => setShowCommandDrawer(false)} />
-      )}
-
-      {brightnessDimOpacity > 0 && (
-        <div
-          className="brightness-overlay"
-          style={{ opacity: brightnessDimOpacity }}
-          aria-hidden="true"
-        />
-      )}
     </div>
   )
 }

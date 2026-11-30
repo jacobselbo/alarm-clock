@@ -1,0 +1,173 @@
+import json
+import logging
+import os
+from datetime import datetime, timedelta
+from typing import Literal, Optional
+
+import paho.mqtt.client as mqtt
+from pydantic import BaseModel
+
+from app.models.command import ActiveDisplayState, MediaCommand, MessageCommand
+from app.state import set_active_display
+
+logger = logging.getLogger("app.mqtt")
+
+
+class MqttStatus(BaseModel):
+    connected: bool = False
+    status: Literal["unconfigured", "connecting", "connected", "disconnected", "error"] = "unconfigured"
+    endpoint: Optional[str] = None
+    last_error: Optional[str] = None
+    last_message_at: Optional[str] = None
+
+
+_mqtt_status = MqttStatus()
+_mqtt_client: Optional[mqtt.Client] = None
+
+
+def get_mqtt_status() -> MqttStatus:
+    return _mqtt_status
+
+
+def _handle_command_payload(topic: str, payload_bytes: bytes) -> None:
+    global _mqtt_status
+    try:
+        data = json.loads(payload_bytes.decode("utf-8"))
+    except Exception as exc:
+        logger.warning("Invalid JSON on MQTT topic %s: %s", topic, exc)
+        return
+
+    if not isinstance(data, dict):
+        return
+
+    _mqtt_status = _mqtt_status.model_copy(
+        update={"last_message_at": datetime.now().isoformat()}
+    )
+
+    action = data.get("type")
+    if topic.endswith("/message") or action == "message":
+        cmd = MessageCommand.model_validate(data)
+        expires_at = datetime.now() + timedelta(seconds=cmd.duration_seconds)
+        set_active_display(
+            ActiveDisplayState(
+                type="message",
+                message=cmd,
+                expires_at=expires_at.isoformat(),
+            )
+        )
+    elif topic.endswith("/media") or action == "media":
+        cmd = MediaCommand.model_validate(data)
+        expires_at = datetime.now() + timedelta(seconds=cmd.duration_seconds)
+        set_active_display(
+            ActiveDisplayState(
+                type="media",
+                media=cmd,
+                expires_at=expires_at.isoformat(),
+            )
+        )
+    elif topic.endswith("/dismiss") or action == "dismiss":
+        set_active_display(ActiveDisplayState(type="clock"))
+
+
+def start_mqtt_client() -> None:
+    global _mqtt_client, _mqtt_status
+
+    endpoint = os.getenv("AWS_MQTT_ENDPOINT", "").strip()
+    if not endpoint:
+        _mqtt_status = MqttStatus(connected=False, status="unconfigured")
+        logger.info("AWS_MQTT_ENDPOINT not set; skipping MQTT connection.")
+        return
+
+    port = int(os.getenv("AWS_MQTT_PORT", "8883"))
+    client_id = os.getenv("AWS_MQTT_CLIENT_ID", "pi-alarm-clock").strip() or "pi-alarm-clock"
+    topic_prefix = os.getenv("AWS_MQTT_TOPIC_PREFIX", "alarm-clock").strip().strip("/")
+    ca_cert = os.getenv("AWS_MQTT_CA_CERT", "").strip() or None
+    cert_file = os.getenv("AWS_MQTT_CERT_FILE", "").strip() or None
+    key_file = os.getenv("AWS_MQTT_KEY_FILE", "").strip() or None
+    username = os.getenv("AWS_MQTT_USERNAME", "").strip() or None
+    password = os.getenv("AWS_MQTT_PASSWORD", "").strip() or None
+
+    command_topic = f"{topic_prefix}/commands/#"
+    base_command_topic = f"{topic_prefix}/commands"
+
+    _mqtt_status = MqttStatus(
+        connected=False,
+        status="connecting",
+        endpoint=endpoint,
+    )
+
+    client = mqtt.Client(
+        callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+        client_id=client_id,
+    )
+    client.reconnect_delay_set(min_delay=2, max_delay=60)
+
+    if username:
+        client.username_pw_set(username, password)
+
+    if port == 8883 or ca_cert or cert_file or key_file:
+        client.tls_set(ca_certs=ca_cert, certfile=cert_file, keyfile=key_file)
+
+    def on_connect(client_obj, userdata, flags, reason_code, properties):
+        global _mqtt_status
+        if reason_code == 0 or not getattr(reason_code, "is_failure", False):
+            _mqtt_status = _mqtt_status.model_copy(
+                update={"connected": True, "status": "connected", "last_error": None}
+            )
+            client_obj.subscribe(command_topic, qos=1)
+            client_obj.subscribe(base_command_topic, qos=1)
+            logger.info("Connected to AWS MQTT at %s:%s", endpoint, port)
+        else:
+            _mqtt_status = _mqtt_status.model_copy(
+                update={
+                    "connected": False,
+                    "status": "error",
+                    "last_error": str(reason_code),
+                }
+            )
+            logger.warning("AWS MQTT connection failed: %s", reason_code)
+
+    def on_disconnect(client_obj, userdata, disconnect_flags, reason_code, properties):
+        global _mqtt_status
+        _mqtt_status = _mqtt_status.model_copy(
+            update={
+                "connected": False,
+                "status": "disconnected",
+                "last_error": None if reason_code == 0 else str(reason_code),
+            }
+        )
+        logger.info("Disconnected from AWS MQTT: %s", reason_code)
+
+    def on_message(client_obj, userdata, msg):
+        try:
+            _handle_command_payload(msg.topic, msg.payload)
+        except Exception as exc:
+            logger.warning("Failed to handle MQTT message on %s: %s", msg.topic, exc)
+
+    client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
+    client.on_message = on_message
+
+    try:
+        client.connect_async(endpoint, port=port, keepalive=60)
+        client.loop_start()
+        _mqtt_client = client
+    except Exception as exc:
+        _mqtt_status = MqttStatus(
+            connected=False,
+            status="error",
+            endpoint=endpoint,
+            last_error=str(exc),
+        )
+        logger.error("Failed to start AWS MQTT client: %s", exc)
+
+
+def stop_mqtt_client() -> None:
+    global _mqtt_client
+    if _mqtt_client is not None:
+        try:
+            _mqtt_client.loop_stop()
+            _mqtt_client.disconnect()
+        except Exception:
+            pass
+        _mqtt_client = None

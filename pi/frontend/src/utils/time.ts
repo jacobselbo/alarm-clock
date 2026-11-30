@@ -17,18 +17,6 @@ export function readStoredBoolean(key: string, fallback: boolean): boolean {
   }
 }
 
-export function readStoredNumber(key: string, fallback: number, min: number, max: number): number {
-  try {
-    const raw = localStorage.getItem(key)
-    if (raw === null) return fallback
-    const parsed = Number(raw)
-    if (Number.isNaN(parsed)) return fallback
-    return Math.min(max, Math.max(min, parsed))
-  } catch {
-    return fallback
-  }
-}
-
 export function formatAlarmTime(time24: string, is24Hour: boolean): string {
   if (is24Hour) return time24
   const [hStr, mStr] = time24.split(':')

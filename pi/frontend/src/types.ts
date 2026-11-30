@@ -29,8 +29,26 @@ export interface ActiveDisplayState {
   expires_at?: string
 }
 
+export type PhotoTransition = 'fade' | 'slide' | 'zoom' | 'none'
+export type PhotoIntervalSeconds = 10 | 15 | 30 | 60
+
+export interface BackgroundPhoto {
+  id: string
+  url: string
+  caption: string
+}
+
+export interface MqttStatus {
+  connected: boolean
+  status: 'unconfigured' | 'connecting' | 'connected' | 'disconnected' | 'error'
+  endpoint?: string | null
+  last_error?: string | null
+  last_message_at?: string | null
+}
+
 export interface StatusResponse {
   current_time: string
   current_date: string
   display: ActiveDisplayState
+  mqtt?: MqttStatus
 }

@@ -7,7 +7,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
-from app.routers import alarms, commands, status
+from app.mqtt_client import start_mqtt_client, stop_mqtt_client
+from app.routers import alarms, commands, photos, status
 from app.state import alarm_checker_loop
 
 
@@ -15,11 +16,13 @@ from app.state import alarm_checker_loop
 async def lifespan(app: FastAPI):
     # Initialize SQLite database and create tables
     init_db()
-    # Start background alarm checker task
+    # Start AWS MQTT client (if configured) and background alarm checker task
+    start_mqtt_client()
     checker_task = asyncio.create_task(alarm_checker_loop())
     yield
     # Cleanup on shutdown
     checker_task.cancel()
+    stop_mqtt_client()
 
 
 app = FastAPI(
@@ -42,6 +45,7 @@ app.add_middleware(
 app.include_router(status.router)
 app.include_router(alarms.router)
 app.include_router(commands.router)
+app.include_router(photos.router)
 
 # Serve bundled React frontend in production if static/ directory is present
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"

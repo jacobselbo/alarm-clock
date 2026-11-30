@@ -1,0 +1,155 @@
+.picture-frame-page {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 24px 28px 32px;
+  overflow: hidden;
+}
+
+.picture-frame-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.picture-frame-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture-frame-img.transition-fade {
+  animation: frameFadeIn 0.8s ease;
+}
+
+.picture-frame-img.transition-slide {
+  animation: frameSlideIn 0.7s ease-out;
+}
+
+.picture-frame-img.transition-zoom {
+  animation: frameZoomIn 0.9s ease-out;
+}
+
+.picture-frame-img.transition-none {
+  animation: none;
+}
+
+.picture-frame-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(8, 9, 13, 0.45) 0%,
+    rgba(8, 9, 13, 0.08) 35%,
+    rgba(8, 9, 13, 0.2) 60%,
+    rgba(8, 9, 13, 0.82) 100%
+  );
+}
+
+.picture-frame-overlay {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.picture-frame-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+
+.picture-frame-time {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: clamp(3.5rem, 8vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.picture-frame-ampm {
+  font-size: clamp(1.3rem, 2.5vw, 2rem);
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.picture-frame-date {
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.picture-frame-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.picture-frame-caption {
+  font-size: 1rem;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+
+.picture-frame-alarm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+
+.picture-frame-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+@keyframes frameFadeIn {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+@keyframes frameSlideIn {
+  from {
+    opacity: 0.4;
+    transform: translateX(48px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes frameZoomIn {
+  from {
+    opacity: 0.35;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
