@@ -52,7 +52,7 @@ export function ActiveOverlays({
     <>
       {activeDisplay.type === 'alarm' && (
         <div className="overlay-container">
-          <div className="alarm-ringing-card">
+          <div className="alarm-ringing-card pixel-frame">
             <Bell size={64} className="ringing-bell-icon" />
             <div className="alarm-ringing-time">
               {activeDisplay.alarm?.time
@@ -84,7 +84,7 @@ export function ActiveOverlays({
 
       {activeDisplay.type === 'message' && (
         <div className="overlay-container">
-          <div className="remote-message-card">
+          <div className="remote-message-card pixel-frame">
             <div className="remote-message-sender">
               Message from {activeDisplay.message?.sender || 'Server'}
             </div>
@@ -103,7 +103,7 @@ export function ActiveOverlays({
 
       {activeDisplay.type === 'media' && (
         <div className="overlay-container">
-          <div className="remote-media-card">
+          <div className="remote-media-card pixel-frame">
             {activeDisplay.media?.url && (
               <img
                 src={activeDisplay.media.url}

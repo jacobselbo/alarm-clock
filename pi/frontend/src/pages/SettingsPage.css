@@ -1,20 +1,41 @@
-.settings-list {
+.settings-groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
-.setting-row {
+.settings-group-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+}
+
+.settings-group-heading {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent-heading);
+  margin-bottom: 6px;
 }
 
 .setting-row-inline {
+  display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 2px solid var(--divider-ink);
+}
+
+.settings-group-heading + .setting-row-inline {
+  border-top: none;
+  padding-top: 8px;
+}
+
+.setting-row-inline:last-child {
+  padding-bottom: 2px;
 }
 
 .setting-label-group {
@@ -24,93 +45,54 @@
 }
 
 .setting-icon {
-  color: #60a5fa;
+  color: var(--accent-heading);
   flex-shrink: 0;
 }
 
 .setting-title {
-  font-size: 1.25rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-ink);
   display: block;
 }
 
 .setting-subtitle {
-  font-size: 0.95rem;
-  color: #94a3b8;
-  margin-top: 2px;
+  font-size: 0.62rem;
+  color: var(--text-ink-muted);
+  margin-top: 4px;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 20px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 1.05rem;
+  padding: 10px 14px;
+  border-radius: 0;
+  background: var(--surface-recessed);
+  border: 2px solid var(--border-recessed);
+  font-size: 0.7rem;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--text-ink);
 }
 
 .status-dot {
   width: 11px;
   height: 11px;
-  border-radius: 50%;
+  border-radius: 0;
   flex-shrink: 0;
 }
 
 .status-dot.online {
-  background-color: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background-color: var(--status-online);
+  box-shadow: 0 0 6px var(--status-online);
 }
 
 .status-dot.pending {
-  background-color: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
+  background-color: var(--status-pending);
+  box-shadow: 0 0 6px var(--status-pending);
 }
 
 .status-dot.offline {
-  background-color: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
-}
-
-/* Segmented Control for 12h / 24h */
-.segmented-control {
-  display: inline-flex;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  padding: 5px;
-  gap: 6px;
-}
-
-.segmented-btn {
-  min-width: 120px;
-  min-height: 54px;
-  padding: 12px 20px;
-  border-radius: 12px;
-  border: none;
-  background: transparent;
-  color: #94a3b8;
-  font-size: 1.1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
-}
-
-.segmented-btn.selected {
-  background: #3b82f6;
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
-}
-
-.segmented-btn-compact {
-  min-width: 96px;
-}
-
-.segmented-btn:focus-visible {
-  outline: 3px solid #60a5fa;
-  outline-offset: 2px;
+  background-color: var(--status-offline);
+  box-shadow: 0 0 6px var(--status-offline);
 }

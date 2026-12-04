@@ -1,11 +1,40 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Press Start 2P', monospace;
   line-height: 1.5;
   font-weight: 400;
 
   color-scheme: dark;
-  color: #f3f4f6;
-  background-color: #090a0f;
+  color: #fef3e2;
+  background-color: #140d0a;
+
+  /* Theme tokens */
+  --bg-app: radial-gradient(circle at 50% 30%, #2a1d17 0%, #140d0a 100%);
+  --text-on-dark: #fef3e2;
+  --text-on-dark-muted: #d6b89c;
+  --accent-on-dark: #e8a85c;
+
+  --text-ink: #3b2012;
+  --text-ink-strong: #2c160b;
+  --text-ink-body: #5c3824;
+  --text-ink-muted: #6e4730;
+  --text-ink-subtle: #7c5238;
+
+  --accent-primary: #c2591b;
+  --accent-primary-hover: #a94a13;
+  --accent-border: #7c330c;
+  --accent-heading: #9a4414;
+  --accent-contrast: #fff8ee;
+  --accent-warning: #d97706;
+  --accent-warning-border: #92400e;
+
+  --surface-recessed: rgba(59, 32, 18, 0.1);
+  --surface-recessed-hover: rgba(59, 32, 18, 0.16);
+  --border-recessed: rgba(59, 32, 18, 0.25);
+  --divider-ink: rgba(59, 32, 18, 0.14);
+
+  --status-online: #15803d;
+  --status-pending: #d97706;
+  --status-offline: #b91c1c;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -31,4 +60,15 @@ body {
 #root {
   width: 100%;
   height: 100vh;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }

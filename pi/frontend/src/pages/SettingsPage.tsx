@@ -1,4 +1,16 @@
-import { Bug, Clock, Cloud, EyeOff, Image as ImageIcon, Monitor, Server, Settings, Timer } from 'lucide-react'
+import {
+  Bug,
+  Clock,
+  Cloud,
+  EyeOff,
+  Image as ImageIcon,
+  Monitor,
+  Server,
+  Settings,
+  Timer,
+} from 'lucide-react'
+import { PageHeader } from '../components/PageHeader'
+import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import type {
   IdleBehavior,
   IdleTimeoutSeconds,
@@ -8,21 +20,26 @@ import type {
 } from '../types'
 import './SettingsPage.css'
 
-const TRANSITION_OPTIONS: { value: PhotoTransition; label: string }[] = [
+const CLOCK_FORMAT_OPTIONS: SegmentedOption<'12h' | '24h'>[] = [
+  { value: '12h', label: '12-Hour' },
+  { value: '24h', label: '24-Hour' },
+]
+
+const TRANSITION_OPTIONS: SegmentedOption<PhotoTransition>[] = [
   { value: 'fade', label: 'Fade' },
   { value: 'slide', label: 'Slide' },
   { value: 'zoom', label: 'Zoom' },
   { value: 'none', label: 'None' },
 ]
 
-const INTERVAL_OPTIONS: { value: PhotoIntervalSeconds; label: string }[] = [
-  { value: 10, label: '10s' },
-  { value: 15, label: '15s' },
+const INTERVAL_OPTIONS: SegmentedOption<PhotoIntervalSeconds>[] = [
   { value: 30, label: '30s' },
   { value: 60, label: '60s' },
+  { value: 120, label: '2m' },
+  { value: 300, label: '5m' },
 ]
 
-const IDLE_TIMEOUT_OPTIONS: { value: IdleTimeoutSeconds; label: string }[] = [
+const IDLE_TIMEOUT_OPTIONS: SegmentedOption<IdleTimeoutSeconds>[] = [
   { value: 15, label: '15s' },
   { value: 30, label: '30s' },
   { value: 60, label: '60s' },
@@ -30,9 +47,14 @@ const IDLE_TIMEOUT_OPTIONS: { value: IdleTimeoutSeconds; label: string }[] = [
   { value: 0, label: 'Never' },
 ]
 
-const IDLE_BEHAVIOR_OPTIONS: { value: IdleBehavior; label: string }[] = [
+const IDLE_BEHAVIOR_OPTIONS: SegmentedOption<IdleBehavior>[] = [
   { value: 'photo-only', label: 'Photo Only' },
   { value: 'clock-date', label: 'Clock + Date' },
+]
+
+const DEBUG_MODE_OPTIONS: SegmentedOption<'off' | 'on'>[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
 ]
 
 interface SettingsPageProps {
@@ -110,222 +132,150 @@ export function SettingsPage({
 
   return (
     <main className="subpage-container">
-      <div className="subpage-header">
-        <div className="subpage-title">
-          <Settings size={32} className="subpage-title-icon" />
-          <div>
-            <h1>Settings</h1>
-            <p>Time format, photo transition, and connection status</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        icon={<Settings size={32} />}
+        title="Settings"
+        subtitle="Display, picture frame, timeout, and system status"
+      />
 
-      <div className="settings-list">
-        {/* 12hr / 24hr Clock */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Clock size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Clock Format</span>
-              <p className="setting-subtitle">Choose 12-hour or 24-hour time display</p>
+      <div className="settings-groups">
+        <section className="page-card pixel-frame settings-group-card">
+          <h2 className="settings-group-heading">Display</h2>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Clock size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Clock Format</span>
+                <p className="setting-subtitle">Choose 12-hour or 24-hour time display</p>
+              </div>
             </div>
-          </div>
-          <div className="segmented-control" role="group" aria-label="Clock Format">
-            <button
-              type="button"
-              className={`segmented-btn ${!is24Hour ? 'selected' : ''}`}
-              aria-pressed={!is24Hour}
-              onClick={() => onChange24Hour(false)}
-            >
-              12-Hour
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${is24Hour ? 'selected' : ''}`}
-              aria-pressed={is24Hour}
-              onClick={() => onChange24Hour(true)}
-            >
-              24-Hour
-            </button>
+            <SegmentedControl
+              options={CLOCK_FORMAT_OPTIONS}
+              value={is24Hour ? '24h' : '12h'}
+              onChange={(val) => onChange24Hour(val === '24h')}
+              ariaLabel="Clock Format"
+            />
           </div>
         </section>
 
-        {/* Background Photo Transition */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <ImageIcon size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Photo Transition</span>
-              <p className="setting-subtitle">Animation between picture-frame photos</p>
+        <section className="page-card pixel-frame settings-group-card">
+          <h2 className="settings-group-heading">Picture Frame</h2>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <ImageIcon size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Photo Transition</span>
+                <p className="setting-subtitle">Animation between picture-frame photos</p>
+              </div>
             </div>
+            <SegmentedControl
+              options={TRANSITION_OPTIONS}
+              value={photoTransition}
+              onChange={onChangePhotoTransition}
+              ariaLabel="Background Photo Transition"
+              compact
+            />
           </div>
-          <div
-            className="segmented-control"
-            role="group"
-            aria-label="Background Photo Transition"
-          >
-            {TRANSITION_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`segmented-btn segmented-btn-compact ${
-                  photoTransition === option.value ? 'selected' : ''
-                }`}
-                aria-pressed={photoTransition === option.value}
-                onClick={() => onChangePhotoTransition(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Timer size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Photo Timing</span>
+                <p className="setting-subtitle">How long each background photo stays on screen</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={INTERVAL_OPTIONS}
+              value={photoIntervalSeconds}
+              onChange={onChangePhotoIntervalSeconds}
+              ariaLabel="Background Photo Timing"
+              compact
+            />
           </div>
         </section>
 
-        {/* Background Photo Timing */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Timer size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Photo Timing</span>
-              <p className="setting-subtitle">How long each background photo stays on screen</p>
+        <section className="page-card pixel-frame settings-group-card">
+          <h2 className="settings-group-heading">Screen Timeout</h2>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <EyeOff size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Timeout Delay</span>
+                <p className="setting-subtitle">Hide controls after inactivity</p>
+              </div>
             </div>
+            <SegmentedControl
+              options={IDLE_TIMEOUT_OPTIONS}
+              value={idleTimeoutSeconds}
+              onChange={onChangeIdleTimeoutSeconds}
+              ariaLabel="Screen Timeout"
+              compact
+            />
           </div>
-          <div
-            className="segmented-control"
-            role="group"
-            aria-label="Background Photo Timing"
-          >
-            {INTERVAL_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`segmented-btn segmented-btn-compact ${
-                  photoIntervalSeconds === option.value ? 'selected' : ''
-                }`}
-                aria-pressed={photoIntervalSeconds === option.value}
-                onClick={() => onChangePhotoIntervalSeconds(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Monitor size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">When Timed Out</span>
+                <p className="setting-subtitle">What remains visible after timeout</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={IDLE_BEHAVIOR_OPTIONS}
+              value={idleBehavior}
+              onChange={onChangeIdleBehavior}
+              ariaLabel="Idle Display Mode"
+            />
           </div>
         </section>
 
-        {/* Screen Timeout */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <EyeOff size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Screen Timeout</span>
-              <p className="setting-subtitle">Hide controls after inactivity</p>
-            </div>
-          </div>
-          <div
-            className="segmented-control"
-            role="group"
-            aria-label="Screen Timeout"
-          >
-            {IDLE_TIMEOUT_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`segmented-btn segmented-btn-compact ${
-                  idleTimeoutSeconds === option.value ? 'selected' : ''
-                }`}
-                aria-pressed={idleTimeoutSeconds === option.value}
-                onClick={() => onChangeIdleTimeoutSeconds(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </section>
+        <section className="page-card pixel-frame settings-group-card">
+          <h2 className="settings-group-heading">System &amp; Connections</h2>
 
-        {/* Idle Display */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Monitor size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">When Timed Out</span>
-              <p className="setting-subtitle">What remains visible after timeout</p>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Server size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Pi Backend</span>
+                <p className="setting-subtitle">Local FastAPI alarm &amp; display service</p>
+              </div>
+            </div>
+            <div className="status-pill">
+              <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
+              <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
             </div>
           </div>
-          <div
-            className="segmented-control"
-            role="group"
-            aria-label="Idle Display Mode"
-          >
-            {IDLE_BEHAVIOR_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`segmented-btn ${
-                  idleBehavior === option.value ? 'selected' : ''
-                }`}
-                aria-pressed={idleBehavior === option.value}
-                onClick={() => onChangeIdleBehavior(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </section>
 
-        {/* Debug Mode */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Bug size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Debug Mode</span>
-              <p className="setting-subtitle">Show Debug area button on the main page</p>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Cloud size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">AWS MQTT</span>
+                <p className="setting-subtitle">{mqttDisplay.detail}</p>
+              </div>
+            </div>
+            <div className="status-pill">
+              <span className={`status-dot ${mqttDisplay.dotClass}`} />
+              <span>{mqttDisplay.label}</span>
             </div>
           </div>
-          <div className="segmented-control" role="group" aria-label="Debug Mode">
-            <button
-              type="button"
-              className={`segmented-btn ${!debugMode ? 'selected' : ''}`}
-              aria-pressed={!debugMode}
-              onClick={() => onChangeDebugMode(false)}
-            >
-              Off
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${debugMode ? 'selected' : ''}`}
-              aria-pressed={debugMode}
-              onClick={() => onChangeDebugMode(true)}
-            >
-              On
-            </button>
-          </div>
-        </section>
 
-        {/* Pi Backend Status */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Server size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">Pi Backend</span>
-              <p className="setting-subtitle">Local FastAPI alarm & display service</p>
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Bug size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Debug Mode</span>
+                <p className="setting-subtitle">Show Debug area button on the main page</p>
+              </div>
             </div>
-          </div>
-          <div className="status-pill">
-            <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
-            <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
-          </div>
-        </section>
-
-        {/* AWS MQTT Status */}
-        <section className="page-card setting-row setting-row-inline">
-          <div className="setting-label-group">
-            <Cloud size={28} className="setting-icon" />
-            <div>
-              <span className="setting-title">AWS MQTT</span>
-              <p className="setting-subtitle">{mqttDisplay.detail}</p>
-            </div>
-          </div>
-          <div className="status-pill">
-            <span className={`status-dot ${mqttDisplay.dotClass}`} />
-            <span>{mqttDisplay.label}</span>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={debugMode ? 'on' : 'off'}
+              onChange={(val) => onChangeDebugMode(val === 'on')}
+              ariaLabel="Debug Mode"
+            />
           </div>
         </section>
       </div>

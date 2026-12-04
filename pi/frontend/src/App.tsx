@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
-import { ArrowLeft, Bug, Settings } from 'lucide-react'
+import { ArrowLeft, Bug } from 'lucide-react'
+import cogAndFramePixelArt from './assets/pixelart_exports/cog_and_frame.png'
 import { ActiveOverlays } from './components/ActiveOverlays'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { DebugPage } from './pages/DebugPage'
@@ -41,12 +42,12 @@ function readStoredPhotoTransition(): PhotoTransition {
 function readStoredPhotoIntervalSeconds(): PhotoIntervalSeconds {
   try {
     const raw = Number(localStorage.getItem('alarmClock.photoIntervalSeconds'))
-    if (raw === 10 || raw === 15 || raw === 30 || raw === 60) {
+    if (raw === 30 || raw === 60 || raw === 120 || raw === 300) {
       return raw
     }
-    return 15
+    return 30
   } catch {
-    return 15
+    return 30
   }
 }
 
@@ -393,7 +394,7 @@ export default function App() {
           {activePage !== 'home' ? (
             <button
               type="button"
-              className="touch-btn touch-btn-secondary"
+              className="touch-btn touch-btn-secondary pixel-frame-sm"
               onClick={() => setActivePage('home')}
             >
               <ArrowLeft size={24} />
@@ -403,7 +404,7 @@ export default function App() {
             debugMode && (
               <button
                 type="button"
-                className="touch-btn touch-btn-secondary"
+                className="touch-btn touch-btn-secondary pixel-frame-sm"
                 onClick={() => setActivePage('debug')}
                 aria-label="Open Debug Area"
               >
@@ -418,12 +419,18 @@ export default function App() {
           {activePage !== 'settings' && (
             <button
               type="button"
-              className="touch-btn touch-btn-secondary touch-btn-icon-only"
+              className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
               onClick={() => setActivePage('settings')}
               aria-label="Open Settings"
               title="Settings"
             >
-              <Settings size={26} />
+              <img
+                src={cogAndFramePixelArt}
+                alt=""
+                className="pixel-art-icon pixel-art-icon-btn"
+                width={64}
+                height={64}
+              />
             </button>
           )}
         </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { AlarmClock, Bell, CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
+import { PageHeader } from '../components/PageHeader'
 import type { Alarm } from '../types'
 import { ALL_DAYS, formatAlarmTime } from '../utils/time'
 import './AlarmsPage.css'
@@ -64,20 +65,14 @@ export function AlarmsPage({
 
   return (
     <main className="subpage-container">
-      <div className="subpage-header">
-        <div className="subpage-title">
-          <AlarmClock size={32} className="subpage-title-icon" />
-          <div>
-            <h1>Alarms</h1>
-            <p>
-              {enabledAlarmsCount} active {enabledAlarmsCount === 1 ? 'alarm' : 'alarms'}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        icon={<AlarmClock size={32} />}
+        title="Alarms"
+        subtitle={`${enabledAlarmsCount} active ${enabledAlarmsCount === 1 ? 'alarm' : 'alarms'}`}
+      />
 
       <div className="alarms-page-grid">
-        <section className="page-card alarms-list-card">
+        <section className="page-card pixel-frame alarms-list-card">
           <h2 className="section-heading">Scheduled Alarms</h2>
           {alarms.length === 0 ? (
             <div className="empty-alarms-state">
@@ -89,7 +84,7 @@ export function AlarmsPage({
               {alarms.map((alarm) => (
                 <div
                   key={alarm.id}
-                  className={`alarm-card ${alarm.enabled ? '' : 'disabled'}`}
+                  className={`alarm-card pixel-frame-sm ${alarm.enabled ? '' : 'disabled'}`}
                 >
                   <div className="alarm-info-col">
                     <div className="alarm-info-time">
@@ -106,7 +101,7 @@ export function AlarmsPage({
                     <div className="alarm-option-chips">
                       <button
                         type="button"
-                        className={`alarm-option-chip ${alarm.bed_shaker ? 'active' : ''}`}
+                        className={`chip-btn ${alarm.bed_shaker ? 'active' : ''}`}
                         aria-pressed={Boolean(alarm.bed_shaker)}
                         onClick={() =>
                           onUpdateAlarmOptions(alarm.id, {
@@ -119,7 +114,7 @@ export function AlarmsPage({
                       </button>
                       <button
                         type="button"
-                        className={`alarm-option-chip ${alarm.require_puzzle ? 'active' : ''}`}
+                        className={`chip-btn ${alarm.require_puzzle ? 'active' : ''}`}
                         aria-pressed={Boolean(alarm.require_puzzle)}
                         onClick={() =>
                           onUpdateAlarmOptions(alarm.id, {
@@ -133,9 +128,7 @@ export function AlarmsPage({
                       {alarm.days.length > 0 && alarm.enabled && (
                         <button
                           type="button"
-                          className={`alarm-option-chip ${
-                            alarm.skip_date ? 'active-skip' : ''
-                          }`}
+                          className={`chip-btn ${alarm.skip_date ? 'active-skip' : ''}`}
                           aria-pressed={Boolean(alarm.skip_date)}
                           onClick={() => onSkipNextAlarm(alarm.id)}
                         >
@@ -171,7 +164,7 @@ export function AlarmsPage({
           )}
         </section>
 
-        <section className="page-card add-alarm-card">
+        <section className="page-card pixel-frame add-alarm-card">
           <h2 className="section-heading">Add Alarm</h2>
           <form onSubmit={handleSubmit} className="add-alarm-form">
             <div className="form-group">
@@ -214,9 +207,7 @@ export function AlarmsPage({
               <div className="alarm-option-chips">
                 <button
                   type="button"
-                  className={`alarm-option-chip alarm-option-chip-lg ${
-                    newBedShaker ? 'active' : ''
-                  }`}
+                  className={`chip-btn chip-btn-lg ${newBedShaker ? 'active' : ''}`}
                   aria-pressed={newBedShaker}
                   onClick={() => setNewBedShaker((prev) => !prev)}
                 >
@@ -225,9 +216,7 @@ export function AlarmsPage({
                 </button>
                 <button
                   type="button"
-                  className={`alarm-option-chip alarm-option-chip-lg ${
-                    newRequirePuzzle ? 'active' : ''
-                  }`}
+                  className={`chip-btn chip-btn-lg ${newRequirePuzzle ? 'active' : ''}`}
                   aria-pressed={newRequirePuzzle}
                   onClick={() => setNewRequirePuzzle((prev) => !prev)}
                 >

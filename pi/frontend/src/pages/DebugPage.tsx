@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BellRing, Bug, Puzzle, Vibrate } from 'lucide-react'
+import { PageHeader } from '../components/PageHeader'
 import './DebugPage.css'
 
 interface DebugPageProps {
@@ -22,17 +23,13 @@ export function DebugPage({ onTriggerAlarm }: DebugPageProps) {
 
   return (
     <main className="subpage-container">
-      <div className="subpage-header">
-        <div className="subpage-title">
-          <Bug size={32} className="subpage-title-icon" />
-          <div>
-            <h1>Debug Area</h1>
-            <p>Test alarm triggers and dismissal behavior</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        icon={<Bug size={32} />}
+        title="Debug Area"
+        subtitle="Test alarm triggers and dismissal behavior"
+      />
 
-      <section className="page-card debug-card">
+      <section className="page-card pixel-frame debug-card">
         <h2 className="section-heading">Alarm Trigger Test</h2>
         <p className="debug-description">
           Immediately set off an alarm on the display with the options selected below.
@@ -41,7 +38,7 @@ export function DebugPage({ onTriggerAlarm }: DebugPageProps) {
         <div className="debug-options-row">
           <button
             type="button"
-            className={`debug-option-btn ${bedShaker ? 'active' : ''}`}
+            className={`chip-btn debug-option-btn ${bedShaker ? 'active' : ''}`}
             aria-pressed={bedShaker}
             onClick={() => setBedShaker((prev) => !prev)}
           >
@@ -51,7 +48,7 @@ export function DebugPage({ onTriggerAlarm }: DebugPageProps) {
 
           <button
             type="button"
-            className={`debug-option-btn ${requirePuzzle ? 'active' : ''}`}
+            className={`chip-btn debug-option-btn ${requirePuzzle ? 'active' : ''}`}
             aria-pressed={requirePuzzle}
             onClick={() => setRequirePuzzle((prev) => !prev)}
           >

@@ -33,7 +33,7 @@ export interface ActiveDisplayState {
 }
 
 export type PhotoTransition = 'fade' | 'slide' | 'zoom' | 'none'
-export type PhotoIntervalSeconds = 10 | 15 | 30 | 60
+export type PhotoIntervalSeconds = 30 | 60 | 120 | 300
 export type IdleTimeoutSeconds = 15 | 30 | 60 | 120 | 0
 export type IdleBehavior = 'photo-only' | 'clock-date'
 

@@ -72,10 +72,10 @@ export function PictureFramePage({
           <div className="picture-frame-date">{dateString}</div>
           <div className={`picture-frame-meta ${hideControlsOnly ? 'idle-hidden' : ''}`}>
             {currentPhoto && (
-              <span className="picture-frame-caption">{currentPhoto.caption}</span>
+              <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.caption}</span>
             )}
             {nextAlarm && (
-              <span className="picture-frame-alarm">
+              <span className="picture-frame-alarm pixel-frame-sm">
                 <Bell size={16} />
                 {formatAlarmTime(nextAlarm.time, is24Hour)}
               </span>
@@ -86,7 +86,7 @@ export function PictureFramePage({
         <div className={`picture-frame-actions ${hideControlsOnly ? 'idle-hidden' : ''}`}>
           <button
             type="button"
-            className="touch-btn touch-btn-alarm-cta"
+            className="touch-btn touch-btn-alarm-cta pixel-frame-sm"
             onClick={onOpenAlarms}
           >
             <AlarmClock size={30} />
