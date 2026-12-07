@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import {
   Bug,
   Clock,
@@ -120,7 +120,7 @@ function getMqttStatusDisplay(mqttStatus: MqttStatus): {
   }
 }
 
-export function SettingsPage({
+export const SettingsPage = memo(function SettingsPage({
   is24Hour,
   alarmSound,
   photoTransition,
@@ -344,4 +344,4 @@ export function SettingsPage({
       </div>
     </main>
   )
-}
+})

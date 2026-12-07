@@ -73,10 +73,6 @@
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.picture-frame-info-lowered {
-  transform: translateY(44px);
-}
-
 .picture-frame-time {
   display: flex;
   align-items: baseline;

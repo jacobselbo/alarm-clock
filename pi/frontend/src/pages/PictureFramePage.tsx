@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import alarmAndFramePixelArt from '../assets/pixelart_exports/alarm_and_frame.png'
 import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition } from '../types'
@@ -35,6 +35,7 @@ export function PictureFramePage({
   onOpenAlarms,
 }: PictureFramePageProps) {
   const [photoIndex, setPhotoIndex] = useState(0)
+  const metaRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     for (const photo of photos) {
@@ -54,6 +55,9 @@ export function PictureFramePage({
   const currentPhoto = photos.length > 0 ? photos[photoIndex % photos.length] : null
   const hideAllOverlay = isIdle && idleBehavior === 'photo-only'
   const hideControlsOnly = isIdle && idleBehavior === 'clock-date'
+  const metaOffset = hideControlsOnly && metaRef.current && metaRef.current.offsetHeight > 0
+    ? metaRef.current.offsetHeight + 6
+    : 0
 
   return (
     <main className="picture-frame-page">
@@ -70,7 +74,10 @@ export function PictureFramePage({
       )}
 
       <div className={`picture-frame-overlay ${hideAllOverlay ? 'idle-hidden' : ''}`}>
-        <div className={`picture-frame-info ${hideControlsOnly ? 'picture-frame-info-lowered' : ''}`}>
+        <div
+          className="picture-frame-info"
+          style={metaOffset > 0 ? { transform: `translateY(${metaOffset}px)` } : undefined}
+        >
           <div className="picture-frame-time">
             <span>
               {displayHours}:{minutes}
@@ -78,7 +85,7 @@ export function PictureFramePage({
             {!is24Hour && <span className="picture-frame-ampm">{ampm}</span>}
           </div>
           <div className="picture-frame-date">{dateString}</div>
-          <div className={`picture-frame-meta ${hideControlsOnly ? 'idle-hidden' : ''}`}>
+          <div ref={metaRef} className={`picture-frame-meta ${hideControlsOnly ? 'idle-hidden' : ''}`}>
             {currentPhoto?.caption && (
               <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.caption}</span>
             )}

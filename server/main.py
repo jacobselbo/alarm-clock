@@ -235,27 +235,75 @@ def list_s3_objects(prefix: str = Query(default="")):
         raise HTTPException(status_code=500, detail=f"Failed to list S3 objects: {exc}")
 
 
-def _convert_heic_if_needed(filename: str, data: bytes, content_type: str) -> tuple[str, bytes, str]:
-    """Convert .heic/.heif images to JPEG via macOS sips so Pi browsers can render them."""
+_STATIC_IMAGE_EXTS = {".heic", ".heif", ".jpg", ".jpeg", ".png", ".webp"}
+_MAX_IMAGE_WIDTH = 1280
+_MAX_IMAGE_HEIGHT = 800
+
+
+def _read_sips_dimensions(path: Path) -> tuple[int, int] | None:
+    proc = subprocess.run(
+        ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(path)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return None
+    width = height = None
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("pixelWidth:"):
+            width = int(line.split(":", 1)[1].strip())
+        elif line.startswith("pixelHeight:"):
+            height = int(line.split(":", 1)[1].strip())
+    if width and height:
+        return width, height
+    return None
+
+
+def _optimize_image_for_upload(
+    filename: str, data: bytes, content_type: str
+) -> tuple[str, bytes, str]:
+    """Convert HEIC/HEIF to JPEG and downscale static images to fit within 1280x800."""
     suffix = Path(filename).suffix.lower()
-    if suffix not in {".heic", ".heif"}:
+    if suffix not in _STATIC_IMAGE_EXTS:
         return filename, data, content_type
+
+    is_heic = suffix in {".heic", ".heif"}
 
     with tempfile.TemporaryDirectory() as tmpdir:
         src = Path(tmpdir) / filename
-        dst = Path(tmpdir) / f"{Path(filename).stem}.jpg"
         src.write_bytes(data)
-        proc = subprocess.run(
-            ["sips", "-s", "format", "jpeg", str(src), "--out", str(dst)],
-            capture_output=True,
-            text=True,
-        )
+
+        dims = _read_sips_dimensions(src)
+        needs_resize = bool(dims and (dims[0] > _MAX_IMAGE_WIDTH or dims[1] > _MAX_IMAGE_HEIGHT))
+
+        if not is_heic and not needs_resize:
+            return filename, data, content_type
+
+        out_name = f"{Path(filename).stem}.jpg" if is_heic else filename
+        out_content_type = "image/jpeg" if is_heic else content_type
+        dst = Path(tmpdir) / f"out_{out_name}"
+
+        cmd = ["sips"]
+        if needs_resize and dims:
+            scale = min(_MAX_IMAGE_WIDTH / dims[0], _MAX_IMAGE_HEIGHT / dims[1])
+            new_w = max(1, round(dims[0] * scale))
+            new_h = max(1, round(dims[1] * scale))
+            cmd.extend(["-z", str(new_h), str(new_w)])
+        if is_heic or suffix in {".jpg", ".jpeg"}:
+            cmd.extend(["-s", "format", "jpeg", "-s", "formatOptions", "85"])
+        cmd.extend([str(src), "--out", str(dst)])
+
+        proc = subprocess.run(cmd, capture_output=True, text=True)
         if proc.returncode != 0 or not dst.is_file():
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to convert HEIC image: {proc.stderr.strip() or 'sips error'}",
-            )
-        return dst.name, dst.read_bytes(), "image/jpeg"
+            if is_heic:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Failed to convert HEIC image: {proc.stderr.strip() or 'sips error'}",
+                )
+            return filename, data, content_type
+
+        return out_name, dst.read_bytes(), out_content_type
 
 
 def _upload_bytes_to_s3(
@@ -274,7 +322,7 @@ def _upload_bytes_to_s3(
     if not clean_name or clean_name in {".", ".."}:
         raise HTTPException(status_code=400, detail="Invalid filename")
 
-    clean_name, data, content_type = _convert_heic_if_needed(clean_name, data, content_type)
+    clean_name, data, content_type = _optimize_image_for_upload(clean_name, data, content_type)
     key = f"{folder}/{clean_name}"
 
     s3_metadata: dict[str, str] = {}
