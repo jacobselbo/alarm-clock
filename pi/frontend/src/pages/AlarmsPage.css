@@ -16,6 +16,17 @@
   flex-direction: column;
 }
 
+.add-alarm-card {
+  position: sticky;
+  top: 0;
+}
+
+@media (max-width: 820px) {
+  .add-alarm-card {
+    position: static;
+  }
+}
+
 .empty-alarms-state {
   display: flex;
   flex-direction: column;
@@ -147,15 +158,15 @@
 }
 
 .days-selector {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .day-chip {
-  min-width: 48px;
-  min-height: 48px;
-  padding: 8px 12px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 0;
   border-radius: 0;
   font-size: 0.72rem;
   font-weight: 600;
@@ -164,6 +175,9 @@
   color: var(--text-ink-body);
   cursor: pointer;
   text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .day-chip.selected {

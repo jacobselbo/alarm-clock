@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { AlarmClock, Bell, CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
+import { CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
+import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import { PageHeader } from '../components/PageHeader'
 import type { Alarm } from '../types'
 import { ALL_DAYS, formatAlarmTime } from '../utils/time'
@@ -66,7 +67,7 @@ export function AlarmsPage({
   return (
     <main className="subpage-container">
       <PageHeader
-        icon={<AlarmClock size={32} />}
+        icon={<img src={alarmPixelArt} alt="" className="pixel-art" width={32} height={32} />}
         title="Alarms"
         subtitle={`${enabledAlarmsCount} active ${enabledAlarmsCount === 1 ? 'alarm' : 'alarms'}`}
       />
@@ -76,7 +77,7 @@ export function AlarmsPage({
           <h2 className="section-heading">Scheduled Alarms</h2>
           {alarms.length === 0 ? (
             <div className="empty-alarms-state">
-              <Bell size={44} />
+              <img src={alarmPixelArt} alt="" className="pixel-art" width={48} height={48} />
               <p>No alarms set yet. Create one on the right.</p>
             </div>
           ) : (
@@ -221,7 +222,7 @@ export function AlarmsPage({
                   onClick={() => setNewRequirePuzzle((prev) => !prev)}
                 >
                   <Puzzle size={20} />
-                  <span>Dismiss Puzzle</span>
+                  <span>Puzzle</span>
                 </button>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell } from 'lucide-react'
+import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import type { ActiveDisplayState } from '../types'
 import { formatAlarmTime } from '../utils/time'
 import { AlarmPuzzle } from './AlarmPuzzle'
@@ -53,7 +53,13 @@ export function ActiveOverlays({
       {activeDisplay.type === 'alarm' && (
         <div className="overlay-container">
           <div className="alarm-ringing-card pixel-frame">
-            <Bell size={64} className="ringing-bell-icon" />
+            <img
+              src={alarmPixelArt}
+              alt=""
+              className="pixel-art ringing-bell-icon"
+              width={64}
+              height={64}
+            />
             <div className="alarm-ringing-time">
               {activeDisplay.alarm?.time
                 ? formatAlarmTime(activeDisplay.alarm.time, is24Hour)

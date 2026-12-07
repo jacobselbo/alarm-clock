@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
-import { ArrowLeft, Bug } from 'lucide-react'
+import { Bug } from 'lucide-react'
+import backAndFramePixelArt from './assets/pixelart_exports/back_and_frame.png'
 import cogAndFramePixelArt from './assets/pixelart_exports/cog_and_frame.png'
 import { ActiveOverlays } from './components/ActiveOverlays'
 import { AlarmsPage } from './pages/AlarmsPage'
@@ -17,6 +18,13 @@ import type {
   PhotoTransition,
   StatusResponse,
 } from './types'
+import {
+  ALARM_SOUNDS,
+  DEFAULT_ALARM_SOUND,
+  RANDOM_ALARM_SOUND,
+  playAlarmAudio,
+  stopAlarmAudio,
+} from './utils/audio'
 import { getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
 import './App.css'
 
@@ -74,6 +82,18 @@ function readStoredIdleBehavior(): IdleBehavior {
   }
 }
 
+function readStoredAlarmSound(): string {
+  try {
+    const raw = localStorage.getItem('alarmClock.alarmSound')
+    if (raw && (raw === RANDOM_ALARM_SOUND || raw in ALARM_SOUNDS)) {
+      return raw
+    }
+    return DEFAULT_ALARM_SOUND
+  } catch {
+    return DEFAULT_ALARM_SOUND
+  }
+}
+
 export default function App() {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -98,6 +118,7 @@ export default function App() {
     readStoredIdleTimeoutSeconds()
   )
   const [idleBehavior, setIdleBehavior] = useState<IdleBehavior>(() => readStoredIdleBehavior())
+  const [alarmSound, setAlarmSound] = useState<string>(() => readStoredAlarmSound())
 
   useEffect(() => {
     try {
@@ -146,6 +167,14 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [idleBehavior])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.alarmSound', alarmSound)
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [alarmSound])
 
   // Local live clock ticker
   useEffect(() => {
@@ -238,6 +267,16 @@ export default function App() {
     return () => clearInterval(pollInterval)
   }, [])
 
+  // Play / stop alarm audio when the active display enters or leaves alarm state
+  useEffect(() => {
+    if (activeDisplay.type === 'alarm') {
+      playAlarmAudio(alarmSound)
+    } else {
+      stopAlarmAudio()
+    }
+    return () => stopAlarmAudio()
+  }, [activeDisplay.type, alarmSound])
+
   const toggleAlarm = async (id: string) => {
     try {
       const res = await fetch(`/api/alarms/${id}/toggle`, { method: 'POST' })
@@ -326,6 +365,7 @@ export default function App() {
   const dismissAlarm = async () => {
     await fetch('/api/alarms/active/dismiss', { method: 'POST' })
     setActiveDisplay({ type: 'clock' })
+    fetchAlarms()
   }
 
   const snoozeAlarm = async () => {
@@ -388,17 +428,27 @@ export default function App() {
   const hideHomeChrome = isIdle && activePage === 'home' && activeDisplay.type === 'clock'
 
   return (
-    <div className="clock-container">
+    <div
+      className="clock-container"
+      onDragStart={(e) => e.preventDefault()}
+    >
       <header className={`top-bar ${hideHomeChrome ? 'top-bar-hidden' : ''}`}>
         <div className="top-bar-left">
           {activePage !== 'home' ? (
             <button
               type="button"
-              className="touch-btn touch-btn-secondary pixel-frame-sm"
+              className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
               onClick={() => setActivePage('home')}
+              aria-label="Back"
+              title="Back"
             >
-              <ArrowLeft size={24} />
-              <span>Back</span>
+              <img
+                src={backAndFramePixelArt}
+                alt=""
+                className="pixel-art-icon pixel-art-icon-btn"
+                width={64}
+                height={64}
+              />
             </button>
           ) : (
             debugMode && (
@@ -416,7 +466,7 @@ export default function App() {
         </div>
 
         <div className="nav-actions">
-          {activePage !== 'settings' && (
+          {activePage !== 'settings' && activePage !== 'alarms' && (
             <button
               type="button"
               className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
@@ -469,6 +519,7 @@ export default function App() {
       {activePage === 'settings' && (
         <SettingsPage
           is24Hour={is24Hour}
+          alarmSound={alarmSound}
           photoTransition={photoTransition}
           photoIntervalSeconds={photoIntervalSeconds}
           idleTimeoutSeconds={idleTimeoutSeconds}
@@ -477,6 +528,7 @@ export default function App() {
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
           onChange24Hour={setIs24Hour}
+          onChangeAlarmSound={setAlarmSound}
           onChangePhotoTransition={setPhotoTransition}
           onChangePhotoIntervalSeconds={setPhotoIntervalSeconds}
           onChangeIdleTimeoutSeconds={setIdleTimeoutSeconds}

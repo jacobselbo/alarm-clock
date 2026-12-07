@@ -25,7 +25,7 @@ const GRID_ITEMS: GridItemType[] = [
   {
     key: 'card',
     label: 'Card',
-    prompt: 'Choose your favorite card game',
+    prompt: 'Choose your favorite game',
     src: cardImg,
     bg: 'rgba(167, 139, 250, 0.14)',
   },
@@ -39,7 +39,7 @@ const GRID_ITEMS: GridItemType[] = [
   {
     key: 'heart',
     label: 'Heart',
-    prompt: 'Choose how much Jacob loves you',
+    prompt: 'Choose how much I love you',
     src: heartImg,
     bg: 'rgba(244, 114, 182, 0.14)',
   },
@@ -53,13 +53,20 @@ interface GridPuzzleData {
 
 function createGridPuzzle(): GridPuzzleData {
   const target = GRID_ITEMS[Math.floor(Math.random() * GRID_ITEMS.length)]
+
+  if (target.key === 'heart') {
+    const targetIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    const tiles = targetIndices.map(() => target)
+    return { target, tiles, targetIndices }
+  }
+
   const distractors = GRID_ITEMS.filter((item) => item.key !== target.key)
 
   const targetCount = Math.floor(Math.random() * 2) + 3 // 3 or 4 targets
   const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8]
   for (let i = indices.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[indices[i], indices[j]] = [indices[j], indices[i]]
+      ;[indices[i], indices[j]] = [indices[j], indices[i]]
   }
   const targetIndices = indices.slice(0, targetCount).sort((a, b) => a - b)
   const targetSet = new Set(targetIndices)

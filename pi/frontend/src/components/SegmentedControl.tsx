@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 export interface SegmentedOption<T extends string | number> {
   value: T
   label: string
@@ -18,8 +20,24 @@ export function SegmentedControl<T extends string | number>({
   ariaLabel,
   compact = false,
 }: SegmentedControlProps<T>) {
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value)
+  )
+
   return (
-    <div className="segmented-control" role="group" aria-label={ariaLabel}>
+    <div
+      className="segmented-control"
+      role="group"
+      aria-label={ariaLabel}
+      style={
+        {
+          '--segment-count': options.length,
+          '--selected-index': selectedIndex,
+        } as CSSProperties
+      }
+    >
+      <span className="segmented-thumb" aria-hidden="true" />
       {options.map((option) => (
         <button
           key={String(option.value)}

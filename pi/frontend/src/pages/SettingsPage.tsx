@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Bug,
   Clock,
@@ -5,12 +6,17 @@ import {
   EyeOff,
   Image as ImageIcon,
   Monitor,
+  Play,
   Server,
   Settings,
+  Square,
   Timer,
+  Volume2,
 } from 'lucide-react'
+import { DropdownSelect } from '../components/DropdownSelect'
 import { PageHeader } from '../components/PageHeader'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { ALARM_SOUND_OPTIONS, playAlarmAudio, stopAlarmAudio } from '../utils/audio'
 import type {
   IdleBehavior,
   IdleTimeoutSeconds,
@@ -34,7 +40,7 @@ const TRANSITION_OPTIONS: SegmentedOption<PhotoTransition>[] = [
 
 const INTERVAL_OPTIONS: SegmentedOption<PhotoIntervalSeconds>[] = [
   { value: 30, label: '30s' },
-  { value: 60, label: '60s' },
+  { value: 60, label: '1m' },
   { value: 120, label: '2m' },
   { value: 300, label: '5m' },
 ]
@@ -42,7 +48,7 @@ const INTERVAL_OPTIONS: SegmentedOption<PhotoIntervalSeconds>[] = [
 const IDLE_TIMEOUT_OPTIONS: SegmentedOption<IdleTimeoutSeconds>[] = [
   { value: 15, label: '15s' },
   { value: 30, label: '30s' },
-  { value: 60, label: '60s' },
+  { value: 60, label: '1m' },
   { value: 120, label: '2m' },
   { value: 0, label: 'Never' },
 ]
@@ -59,6 +65,7 @@ const DEBUG_MODE_OPTIONS: SegmentedOption<'off' | 'on'>[] = [
 
 interface SettingsPageProps {
   is24Hour: boolean
+  alarmSound: string
   photoTransition: PhotoTransition
   photoIntervalSeconds: PhotoIntervalSeconds
   idleTimeoutSeconds: IdleTimeoutSeconds
@@ -67,6 +74,7 @@ interface SettingsPageProps {
   isBackendConnected: boolean
   mqttStatus: MqttStatus
   onChange24Hour: (is24Hour: boolean) => void
+  onChangeAlarmSound: (sound: string) => void
   onChangePhotoTransition: (transition: PhotoTransition) => void
   onChangePhotoIntervalSeconds: (seconds: PhotoIntervalSeconds) => void
   onChangeIdleTimeoutSeconds: (seconds: IdleTimeoutSeconds) => void
@@ -114,6 +122,7 @@ function getMqttStatusDisplay(mqttStatus: MqttStatus): {
 
 export function SettingsPage({
   is24Hour,
+  alarmSound,
   photoTransition,
   photoIntervalSeconds,
   idleTimeoutSeconds,
@@ -122,18 +131,46 @@ export function SettingsPage({
   isBackendConnected,
   mqttStatus,
   onChange24Hour,
+  onChangeAlarmSound,
   onChangePhotoTransition,
   onChangePhotoIntervalSeconds,
   onChangeIdleTimeoutSeconds,
   onChangeIdleBehavior,
   onChangeDebugMode,
 }: SettingsPageProps) {
+  const [isTestingSound, setIsTestingSound] = useState(false)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
+
+  useEffect(() => {
+    return () => {
+      stopAlarmAudio()
+    }
+  }, [])
+
+  const handleToggleTestSound = () => {
+    if (isTestingSound) {
+      stopAlarmAudio()
+      setIsTestingSound(false)
+      return
+    }
+    setIsTestingSound(true)
+    playAlarmAudio(alarmSound, {
+      loop: false,
+      onEnded: () => setIsTestingSound(false),
+    })
+  }
+
+  const handleSelectSound = (nextSound: string) => {
+    if (isTestingSound) {
+      stopAlarmAudio()
+      setIsTestingSound(false)
+    }
+    onChangeAlarmSound(nextSound)
+  }
 
   return (
     <main className="subpage-container">
       <PageHeader
-        icon={<Settings size={32} />}
         title="Settings"
         subtitle="Display, picture frame, timeout, and system status"
       />
@@ -155,6 +192,32 @@ export function SettingsPage({
               onChange={(val) => onChange24Hour(val === '24h')}
               ariaLabel="Clock Format"
             />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Volume2 size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Alarm Sound</span>
+                <p className="setting-subtitle">Choose which sound plays when an alarm rings</p>
+              </div>
+            </div>
+            <div className="setting-sound-controls">
+              <DropdownSelect
+                options={ALARM_SOUND_OPTIONS}
+                value={alarmSound}
+                onChange={handleSelectSound}
+                ariaLabel="Alarm Sound"
+              />
+              <button
+                type="button"
+                className={`setting-test-btn ${isTestingSound ? 'playing' : ''}`}
+                onClick={handleToggleTestSound}
+                aria-label={isTestingSound ? 'Stop test sound' : 'Test alarm sound'}
+              >
+                {isTestingSound ? <Square size={18} /> : <Play size={18} />}
+              </button>
+            </div>
           </div>
         </section>
 

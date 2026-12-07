@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AlarmClock, Bell } from 'lucide-react'
+import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
+import alarmAndFramePixelArt from '../assets/pixelart_exports/alarm_and_frame.png'
 import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition } from '../types'
 import { formatAlarmTime } from '../utils/time'
 import './PictureFramePage.css'
@@ -76,7 +77,7 @@ export function PictureFramePage({
             )}
             {nextAlarm && (
               <span className="picture-frame-alarm pixel-frame-sm">
-                <Bell size={16} />
+                <img src={alarmPixelArt} alt="" className="pixel-art" width={16} height={16} />
                 {formatAlarmTime(nextAlarm.time, is24Hour)}
               </span>
             )}
@@ -86,11 +87,18 @@ export function PictureFramePage({
         <div className={`picture-frame-actions ${hideControlsOnly ? 'idle-hidden' : ''}`}>
           <button
             type="button"
-            className="touch-btn touch-btn-alarm-cta pixel-frame-sm"
+            className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
             onClick={onOpenAlarms}
+            aria-label="Open Alarms"
+            title="Alarms"
           >
-            <AlarmClock size={30} />
-            <span>Alarms</span>
+            <img
+              src={alarmAndFramePixelArt}
+              alt=""
+              className="pixel-art-icon pixel-art-icon-btn"
+              width={64}
+              height={64}
+            />
           </button>
         </div>
       </div>

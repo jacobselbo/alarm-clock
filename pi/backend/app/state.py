@@ -62,8 +62,11 @@ async def alarm_checker_loop():
                             last_triggered_minute = current_time_str
                             alarm_read = AlarmRead.model_validate(alarm)
                             if is_one_time:
-                                alarm.enabled = False
-                                session.add(alarm)
+                                if alarm.is_snooze:
+                                    session.delete(alarm)
+                                else:
+                                    alarm.enabled = False
+                                    session.add(alarm)
                                 session.commit()
                             active_display = ActiveDisplayState(
                                 type="alarm",

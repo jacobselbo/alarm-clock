@@ -96,3 +96,31 @@
   background-color: var(--status-offline);
   box-shadow: 0 0 6px var(--status-offline);
 }
+
+.setting-sound-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.setting-test-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 0;
+  border: 2px solid var(--accent-border);
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setting-test-btn.playing {
+  background: var(--status-offline);
+  border-color: #7f1d1d;
+}

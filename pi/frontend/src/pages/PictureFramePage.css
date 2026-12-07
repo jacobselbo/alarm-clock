@@ -131,18 +131,6 @@
   transition: opacity 0.5s ease;
 }
 
-.touch-btn-alarm-cta {
-  min-width: 240px;
-  min-height: 74px;
-  padding: 4px 18px;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.touch-btn-alarm-cta:hover {
-  filter: brightness(1.08);
-}
-
 @keyframes frameFadeIn {
   from {
     opacity: 0.25;

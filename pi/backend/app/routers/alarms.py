@@ -154,15 +154,24 @@ def snooze_active_alarm(minutes: int = 9, session: Session = Depends(get_session
     current_display = get_active_display()
     snooze_until = datetime.now() + timedelta(minutes=minutes)
     snooze_time = snooze_until.strftime("%H:%M")
-    label = f"Snoozed ({current_display.alarm.label if current_display.alarm else 'Alarm'})"
+
+    if current_display.alarm:
+        label = (
+            current_display.alarm.label
+            if current_display.alarm.is_snooze
+            else f"Snoozed ({current_display.alarm.label})"
+        )
+    else:
+        label = "Snoozed (Alarm)"
 
     snoozed_alarm = Alarm(
         time=snooze_time,
         label=label,
-        days=["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        days=[],
         enabled=True,
         bed_shaker=current_display.alarm.bed_shaker if current_display.alarm else False,
         require_puzzle=current_display.alarm.require_puzzle if current_display.alarm else False,
+        is_snooze=True,
     )
     session.add(snoozed_alarm)
     session.commit()
