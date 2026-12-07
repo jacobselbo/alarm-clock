@@ -91,17 +91,29 @@ export function ActiveOverlays({
       {activeDisplay.type === 'message' && (
         <div className="overlay-container">
           <div className="remote-message-card pixel-frame">
-            <div className="remote-message-sender">
-              Message from {activeDisplay.message?.sender || 'Server'}
-            </div>
-            <div className="remote-message-text">{activeDisplay.message?.text}</div>
+            {(activeDisplay.message?.text || activeDisplay.message?.sender) && (
+              <div className="remote-message-sender">
+                Message from {activeDisplay.message?.sender || 'Server'}
+              </div>
+            )}
+            {activeDisplay.message?.media_url && (
+              <img
+                src={activeDisplay.message.media_url}
+                alt="Remote media"
+                className="remote-media-img"
+                style={{ marginBottom: activeDisplay.message?.text ? '16px' : '20px' }}
+              />
+            )}
+            {activeDisplay.message?.text && (
+              <div className="remote-message-text">{activeDisplay.message.text}</div>
+            )}
             <button
               type="button"
               className="touch-btn touch-btn-primary"
               onClick={onDismissCommand}
               style={{ margin: '0 auto' }}
             >
-              Dismiss Message
+              Dismiss
             </button>
           </div>
         </div>

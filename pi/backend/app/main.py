@@ -1,27 +1,45 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+load_dotenv()
+
 from app.database import init_db
 from app.mqtt_client import start_mqtt_client, stop_mqtt_client
-from app.routers import alarms, commands, photos, status
+from app.routers import alarms, commands, photos, s3_media, status
+from app.s3_client import sync_background_photos
 from app.state import alarm_checker_loop
+
+logger = logging.getLogger("app.main")
+
+
+async def _background_photo_sync_loop():
+    while True:
+        try:
+            await asyncio.to_thread(sync_background_photos, photos.ALLOWED_EXTENSIONS)
+        except Exception as exc:
+            logger.warning("Background S3 photo sync failed: %s", exc)
+        await asyncio.sleep(300)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize SQLite database and create tables
     init_db()
-    # Start AWS MQTT client (if configured) and background alarm checker task
+    # Start AWS MQTT client (if configured), alarm checker, and S3 background photo sync
     start_mqtt_client()
     checker_task = asyncio.create_task(alarm_checker_loop())
+    photo_sync_task = asyncio.create_task(_background_photo_sync_loop())
     yield
     # Cleanup on shutdown
     checker_task.cancel()
+    photo_sync_task.cancel()
     stop_mqtt_client()
 
 
@@ -46,6 +64,7 @@ app.include_router(status.router)
 app.include_router(alarms.router)
 app.include_router(commands.router)
 app.include_router(photos.router)
+app.include_router(s3_media.router)
 
 # Serve bundled React frontend in production if static/ directory is present
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"

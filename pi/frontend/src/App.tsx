@@ -486,7 +486,18 @@ export default function App() {
         </div>
       </header>
 
-      {activePage === 'home' && (
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          visibility: activePage === 'home' ? 'visible' : 'hidden',
+          pointerEvents: activePage === 'home' ? 'auto' : 'none',
+        }}
+        aria-hidden={activePage !== 'home'}
+      >
         <PictureFramePage
           photos={photos}
           photoTransition={photoTransition}
@@ -501,7 +512,7 @@ export default function App() {
           nextAlarm={nextAlarm}
           onOpenAlarms={() => setActivePage('alarms')}
         />
-      )}
+      </div>
 
       {activePage === 'alarms' && (
         <AlarmsPage

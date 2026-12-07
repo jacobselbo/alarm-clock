@@ -10,25 +10,24 @@ import urllib.request
 PI_HOST = "http://localhost:8000"
 
 
-def send_message(text: str, sender: str = "Server", duration: int = 30):
+def send_message(text: str, sender: str = "Server", media_url: str | None = None):
     url = f"{PI_HOST}/api/commands/message"
     payload = json.dumps({
         "text": text,
         "sender": sender,
-        "duration_seconds": duration,
+        "media_url": media_url,
     }).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req) as resp:
         print(f"Message sent: {resp.read().decode('utf-8')}")
 
 
-def send_media(media_url: str, caption: str = "", media_type: str = "image", duration: int = 30):
+def send_media(media_url: str, caption: str = "", media_type: str = "image"):
     url = f"{PI_HOST}/api/commands/media"
     payload = json.dumps({
         "url": media_url,
         "caption": caption,
         "media_type": media_type,
-        "duration_seconds": duration,
     }).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req) as resp:

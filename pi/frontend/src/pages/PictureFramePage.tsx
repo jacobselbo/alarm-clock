@@ -37,6 +37,13 @@ export function PictureFramePage({
   const [photoIndex, setPhotoIndex] = useState(0)
 
   useEffect(() => {
+    for (const photo of photos) {
+      const img = new Image()
+      img.src = photo.url
+    }
+  }, [photos])
+
+  useEffect(() => {
     if (photos.length <= 1) return
     const interval = setInterval(() => {
       setPhotoIndex((prev) => (prev + 1) % photos.length)
@@ -55,7 +62,7 @@ export function PictureFramePage({
           <img
             key={currentPhoto.id}
             src={currentPhoto.url}
-            alt={currentPhoto.caption}
+            alt={currentPhoto.caption || 'Background photo'}
             className={`picture-frame-img transition-${photoTransition}`}
           />
           <div className={`picture-frame-scrim ${hideAllOverlay ? 'idle-hidden' : ''}`} />
@@ -72,8 +79,14 @@ export function PictureFramePage({
           </div>
           <div className="picture-frame-date">{dateString}</div>
           <div className={`picture-frame-meta ${hideControlsOnly ? 'idle-hidden' : ''}`}>
-            {currentPhoto && (
+            {currentPhoto?.caption && (
               <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.caption}</span>
+            )}
+            {currentPhoto?.location && (
+              <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.location}</span>
+            )}
+            {currentPhoto?.message && (
+              <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.message}</span>
             )}
             {nextAlarm && (
               <span className="picture-frame-alarm pixel-frame-sm">

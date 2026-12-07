@@ -11,17 +11,16 @@ export interface Alarm {
 }
 
 export interface MessageCommand {
-  text: string
+  text?: string
   sender?: string
-  duration_seconds?: number
-  priority?: 'normal' | 'urgent'
+  media_url?: string
+  media_type?: 'image' | 'gif'
 }
 
 export interface MediaCommand {
   url: string
   caption?: string
   media_type: 'image' | 'gif'
-  duration_seconds?: number
 }
 
 export interface ActiveDisplayState {
@@ -40,7 +39,9 @@ export type IdleBehavior = 'photo-only' | 'clock-date'
 export interface BackgroundPhoto {
   id: string
   url: string
-  caption: string
+  caption?: string | null
+  location?: string | null
+  message?: string | null
 }
 
 export interface MqttStatus {

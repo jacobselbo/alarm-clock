@@ -1,7 +1,7 @@
 import json
 import logging
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal, Optional
 
 import paho.mqtt.client as mqtt
@@ -47,22 +47,18 @@ def _handle_command_payload(topic: str, payload_bytes: bytes) -> None:
     action = data.get("type")
     if topic.endswith("/message") or action == "message":
         cmd = MessageCommand.model_validate(data)
-        expires_at = datetime.now() + timedelta(seconds=cmd.duration_seconds)
         set_active_display(
             ActiveDisplayState(
                 type="message",
                 message=cmd,
-                expires_at=expires_at.isoformat(),
             )
         )
     elif topic.endswith("/media") or action == "media":
         cmd = MediaCommand.model_validate(data)
-        expires_at = datetime.now() + timedelta(seconds=cmd.duration_seconds)
         set_active_display(
             ActiveDisplayState(
                 type="media",
                 media=cmd,
-                expires_at=expires_at.isoformat(),
             )
         )
     elif topic.endswith("/dismiss") or action == "dismiss":

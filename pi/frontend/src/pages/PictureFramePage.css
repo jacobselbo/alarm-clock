@@ -12,6 +12,8 @@
   position: fixed;
   inset: 0;
   z-index: 0;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .picture-frame-img {

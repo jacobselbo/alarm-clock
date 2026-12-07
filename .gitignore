@@ -42,6 +42,12 @@ pi/backend/static/
 .env.*
 !.env.example
 
+# Device certificates and private keys
+pi/backend/certs/
+*.pem
+*.key
+*.crt
+
 # IDE & OS
 .DS_Store
 .idea/
