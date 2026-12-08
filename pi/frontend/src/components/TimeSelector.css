@@ -1,0 +1,110 @@
+.time-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.time-selector-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--surface-recessed);
+  border: 2px solid var(--border-recessed);
+}
+
+.time-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-step-btn {
+  width: 68px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  border: 2px solid var(--border-recessed);
+  background: var(--surface-recessed);
+  color: var(--text-ink-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.time-step-btn:active {
+  transform: scale(0.95);
+  background: var(--surface-recessed-hover);
+}
+
+.time-unit-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-ink-strong);
+  font-variant-numeric: tabular-nums;
+  min-width: 68px;
+  text-align: center;
+  padding: 4px 0;
+}
+
+.time-colon {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-ink-strong);
+  padding: 0 2px;
+}
+
+.time-period-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 6px;
+}
+
+.time-period-btn {
+  min-width: 58px;
+  min-height: 48px;
+  border-radius: 0;
+  border: 2px solid var(--border-recessed);
+  background: var(--surface-recessed);
+  color: var(--text-ink-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.time-period-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-border);
+  color: var(--accent-contrast);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.time-minute-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.time-preset-btn {
+  min-height: 38px;
+  border-radius: 0;
+  border: 2px solid var(--border-recessed);
+  background: var(--surface-recessed);
+  color: var(--text-ink-body);
+  font-size: 0.65rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.time-preset-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-border);
+  color: var(--accent-contrast);
+}

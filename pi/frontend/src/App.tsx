@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { Bug } from 'lucide-react'
 import backAndFramePixelArt from './assets/pixelart_exports/back_and_frame.png'
 import cogAndFramePixelArt from './assets/pixelart_exports/cog_and_frame.png'
@@ -16,13 +16,18 @@ import type {
   MqttStatus,
   PhotoIntervalSeconds,
   PhotoTransition,
+  SoundCommand,
   StatusResponse,
+  VolumeLevel,
 } from './types'
 import {
   ALARM_SOUNDS,
   DEFAULT_ALARM_SOUND,
   RANDOM_ALARM_SOUND,
   playAlarmAudio,
+  playRemoteSound,
+  setAlarmAudioVolume,
+  setRemoteSoundVolume,
   stopAlarmAudio,
 } from './utils/audio'
 import { getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
@@ -94,6 +99,18 @@ function readStoredAlarmSound(): string {
   }
 }
 
+function readStoredVolumeLevel(key: string): VolumeLevel {
+  try {
+    const raw = Number(localStorage.getItem(key))
+    if (raw === 0.25 || raw === 0.5 || raw === 0.75 || raw === 1) {
+      return raw
+    }
+    return 1
+  } catch {
+    return 1
+  }
+}
+
 export default function App() {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -119,6 +136,15 @@ export default function App() {
   )
   const [idleBehavior, setIdleBehavior] = useState<IdleBehavior>(() => readStoredIdleBehavior())
   const [alarmSound, setAlarmSound] = useState<string>(() => readStoredAlarmSound())
+  const [alarmVolume, setAlarmVolume] = useState<VolumeLevel>(() =>
+    readStoredVolumeLevel('alarmClock.alarmVolume')
+  )
+  const [otherSoundVolume, setOtherSoundVolume] = useState<VolumeLevel>(() =>
+    readStoredVolumeLevel('alarmClock.otherSoundVolume')
+  )
+
+  const otherSoundVolumeRef = useRef(otherSoundVolume)
+  const lastPlayedSoundIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     try {
@@ -175,6 +201,33 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [alarmSound])
+
+  useEffect(() => {
+    setAlarmAudioVolume(alarmVolume)
+    try {
+      localStorage.setItem('alarmClock.alarmVolume', String(alarmVolume))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [alarmVolume])
+
+  useEffect(() => {
+    otherSoundVolumeRef.current = otherSoundVolume
+    setRemoteSoundVolume(otherSoundVolume)
+    try {
+      localStorage.setItem('alarmClock.otherSoundVolume', String(otherSoundVolume))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [otherSoundVolume])
+
+  const triggerRemoteSound = (sound: SoundCommand) => {
+    const soundId = sound.id || sound.url
+    if (lastPlayedSoundIdRef.current === soundId) return
+    lastPlayedSoundIdRef.current = soundId
+    playRemoteSound(sound.url, { volume: otherSoundVolumeRef.current })
+    fetch('/api/commands/sound/clear', { method: 'POST' }).catch(() => {})
+  }
 
   // Local live clock ticker
   useEffect(() => {
@@ -252,6 +305,9 @@ export default function App() {
           if (data.mqtt) {
             setMqttStatus(data.mqtt)
           }
+          if (data.active_sound?.url) {
+            triggerRemoteSound(data.active_sound)
+          }
         } else {
           setIsBackendConnected(false)
           setMqttStatus(DEFAULT_MQTT_STATUS)
@@ -270,11 +326,12 @@ export default function App() {
   // Play / stop alarm audio when the active display enters or leaves alarm state
   useEffect(() => {
     if (activeDisplay.type === 'alarm') {
-      playAlarmAudio(alarmSound)
+      playAlarmAudio(alarmSound, { volume: alarmVolume })
     } else {
       stopAlarmAudio()
     }
     return () => stopAlarmAudio()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDisplay.type, alarmSound])
 
   const toggleAlarm = async (id: string) => {
@@ -363,8 +420,14 @@ export default function App() {
   }
 
   const dismissAlarm = async () => {
-    await fetch('/api/alarms/active/dismiss', { method: 'POST' })
+    const res = await fetch('/api/alarms/active/dismiss', { method: 'POST' })
     setActiveDisplay({ type: 'clock' })
+    if (res.ok) {
+      const data = await res.json().catch(() => null)
+      if (data?.triggered_sound?.url) {
+        triggerRemoteSound(data.triggered_sound)
+      }
+    }
     fetchAlarms()
   }
 
@@ -375,8 +438,14 @@ export default function App() {
   }
 
   const dismissCommand = async () => {
-    await fetch('/api/commands/dismiss', { method: 'POST' })
+    const res = await fetch('/api/commands/dismiss', { method: 'POST' })
     setActiveDisplay({ type: 'clock' })
+    if (res.ok) {
+      const data = await res.json().catch(() => null)
+      if (data?.triggered_sound?.url) {
+        triggerRemoteSound(data.triggered_sound)
+      }
+    }
   }
 
   const triggerDebugAlarm = async (options: {
@@ -531,6 +600,8 @@ export default function App() {
         <SettingsPage
           is24Hour={is24Hour}
           alarmSound={alarmSound}
+          alarmVolume={alarmVolume}
+          otherSoundVolume={otherSoundVolume}
           photoTransition={photoTransition}
           photoIntervalSeconds={photoIntervalSeconds}
           idleTimeoutSeconds={idleTimeoutSeconds}
@@ -540,6 +611,8 @@ export default function App() {
           mqttStatus={mqttStatus}
           onChange24Hour={setIs24Hour}
           onChangeAlarmSound={setAlarmSound}
+          onChangeAlarmVolume={setAlarmVolume}
+          onChangeOtherSoundVolume={setOtherSoundVolume}
           onChangePhotoTransition={setPhotoTransition}
           onChangePhotoIntervalSeconds={setPhotoIntervalSeconds}
           onChangeIdleTimeoutSeconds={setIdleTimeoutSeconds}

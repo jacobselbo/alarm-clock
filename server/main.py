@@ -85,6 +85,8 @@ class MessagePayload(BaseModel):
     text: Optional[str] = None
     sender: str = "Mac Controller"
     url: Optional[str] = None
+    photo_s3_key: Optional[str] = None
+    audio_s3_key: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
 
 
@@ -93,6 +95,13 @@ class MediaPayload(BaseModel):
     url: Optional[str] = None
     caption: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
+
+
+class SoundPayload(BaseModel):
+    s3_key: Optional[str] = None
+    url: Optional[str] = None
+    title: Optional[str] = None
+    mode: Literal["play_now", "after_next_alarm"] = "play_now"
 
 
 @app.get("/", include_in_schema=False)
@@ -137,27 +146,47 @@ def _publish_command(subtopic: str, payload: dict) -> dict:
     return {"status": "published", "topic": topic, "payload": payload}
 
 
+def _presign_s3_url(s3_key: str, expires_in: int = 86400) -> str:
+    if not AWS_S3_BUCKET:
+        raise HTTPException(status_code=500, detail="AWS_S3_BUCKET is not configured")
+    try:
+        return _get_s3().generate_presigned_url(
+            "get_object",
+            Params={"Bucket": AWS_S3_BUCKET, "Key": s3_key},
+            ExpiresIn=expires_in,
+        )
+    except (ClientError, BotoCoreError, Exception) as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to presign S3 object: {exc}")
+
+
 @app.post("/api/commands/message")
 def send_message(body: MessagePayload):
     text = (body.text or "").strip() or None
     media_url = (body.url or "").strip() or None
+    photo_s3_key = (body.photo_s3_key or "").strip() or None
+    audio_s3_key = (body.audio_s3_key or "").strip() or None
+
+    if photo_s3_key and not media_url:
+        media_url = _presign_s3_url(photo_s3_key, expires_in=86400)
+
     if not text and not media_url:
-        raise HTTPException(status_code=400, detail="Provide a message, a media URL, or both")
+        raise HTTPException(status_code=400, detail="Provide a message, a media URL/S3 photo, or both")
 
     media_type = body.media_type
     if media_url and media_url.lower().split("?")[0].endswith(".gif"):
         media_type = "gif"
 
-    return _publish_command(
-        "message",
-        {
-            "type": "message",
-            "text": text,
-            "sender": body.sender,
-            "media_url": media_url,
-            "media_type": media_type,
-        },
-    )
+    payload: dict = {
+        "type": "message",
+        "text": text,
+        "sender": body.sender,
+        "media_url": media_url,
+        "media_type": media_type,
+    }
+    if audio_s3_key:
+        payload["after_dismiss_audio_url"] = _presign_s3_url(audio_s3_key, expires_in=86400)
+
+    return _publish_command("message", payload)
 
 
 @app.post("/api/commands/media")
@@ -193,6 +222,37 @@ def send_media(body: MediaPayload):
     )
 
 
+@app.post("/api/commands/sound")
+def send_sound(body: SoundPayload):
+    sound_url = (body.url or "").strip()
+    if body.s3_key:
+        if not AWS_S3_BUCKET:
+            raise HTTPException(status_code=500, detail="AWS_S3_BUCKET is not configured")
+        try:
+            sound_url = _get_s3().generate_presigned_url(
+                "get_object",
+                Params={"Bucket": AWS_S3_BUCKET, "Key": body.s3_key},
+                ExpiresIn=86400,
+            )
+        except (ClientError, BotoCoreError, Exception) as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to presign S3 object: {exc}")
+
+    if not sound_url:
+        raise HTTPException(status_code=400, detail="Provide either s3_key or url")
+
+    title = (body.title or "").strip() or (Path(body.s3_key).stem if body.s3_key else "Remote Sound")
+
+    return _publish_command(
+        "sound",
+        {
+            "type": "sound",
+            "url": sound_url,
+            "title": title,
+            "mode": body.mode,
+        },
+    )
+
+
 @app.post("/api/commands/dismiss")
 def dismiss_display():
     return _publish_command("dismiss", {"type": "dismiss"})
@@ -216,11 +276,9 @@ def list_s3_objects(prefix: str = Query(default="")):
                     Params={"Bucket": AWS_S3_BUCKET, "Key": key},
                     ExpiresIn=3600,
                 )
-                metadata = {}
-                if key.startswith("background/"):
-                    head = s3.head_object(Bucket=AWS_S3_BUCKET, Key=key)
-                    raw_meta = head.get("Metadata", {})
-                    metadata = {k: unquote(v) for k, v in raw_meta.items() if v}
+                head = s3.head_object(Bucket=AWS_S3_BUCKET, Key=key)
+                raw_meta = head.get("Metadata", {})
+                metadata = {k: unquote(v) for k, v in raw_meta.items() if v}
                 items.append(
                     {
                         "key": key,
@@ -306,6 +364,31 @@ def _optimize_image_for_upload(
         return out_name, dst.read_bytes(), out_content_type
 
 
+def _encode_s3_metadata(
+    caption: Optional[str] = None,
+    location: Optional[str] = None,
+    message: Optional[str] = None,
+) -> dict[str, str]:
+    s3_metadata: dict[str, str] = {}
+    for meta_key, meta_val in (("caption", caption), ("location", location), ("message", message)):
+        cleaned = (meta_val or "").strip()
+        if cleaned:
+            s3_metadata[meta_key] = quote(cleaned, safe="")
+    return s3_metadata
+
+
+def _resolve_target_filename(original_name: str, custom_name: Optional[str]) -> str:
+    clean_orig = Path(original_name).name
+    if not custom_name or not custom_name.strip():
+        return clean_orig
+    clean_custom = Path(custom_name.strip()).name
+    if not clean_custom or clean_custom in {".", ".."}:
+        raise HTTPException(status_code=400, detail="Invalid custom filename")
+    if not Path(clean_custom).suffix and Path(clean_orig).suffix:
+        clean_custom = f"{clean_custom}{Path(clean_orig).suffix}"
+    return clean_custom
+
+
 def _upload_bytes_to_s3(
     filename: str,
     data: bytes,
@@ -325,12 +408,7 @@ def _upload_bytes_to_s3(
     clean_name, data, content_type = _optimize_image_for_upload(clean_name, data, content_type)
     key = f"{folder}/{clean_name}"
 
-    s3_metadata: dict[str, str] = {}
-    if folder == "background":
-        for meta_key, meta_val in (("caption", caption), ("location", location), ("message", message)):
-            cleaned = (meta_val or "").strip()
-            if cleaned:
-                s3_metadata[meta_key] = quote(cleaned, safe="")
+    s3_metadata = _encode_s3_metadata(caption, location, message) if folder == "background" else {}
 
     try:
         put_kwargs = {
@@ -357,11 +435,12 @@ def _upload_bytes_to_s3(
 async def upload_to_s3(
     file: UploadFile = File(...),
     folder: Literal["photos", "sounds", "background"] = Form(...),
+    custom_name: Optional[str] = Form(default=None),
     caption: Optional[str] = Form(default=None),
     location: Optional[str] = Form(default=None),
     message: Optional[str] = Form(default=None),
 ):
-    filename = Path(file.filename or "").name
+    filename = _resolve_target_filename(file.filename or "", custom_name)
     if not filename or filename in {".", ".."}:
         raise HTTPException(status_code=400, detail="Invalid filename")
 
@@ -376,6 +455,53 @@ async def upload_to_s3(
         location=location,
         message=message,
     )
+
+
+class S3ObjectUpdatePayload(BaseModel):
+    key: str
+    new_filename: Optional[str] = None
+    caption: Optional[str] = None
+    location: Optional[str] = None
+    message: Optional[str] = None
+
+
+@app.patch("/api/s3/objects")
+def update_s3_object(body: S3ObjectUpdatePayload):
+    if not AWS_S3_BUCKET:
+        raise HTTPException(status_code=500, detail="AWS_S3_BUCKET is not configured")
+
+    old_key = body.key.lstrip("/")
+    if not old_key or "/" not in old_key:
+        raise HTTPException(status_code=400, detail="Invalid S3 object key")
+
+    folder, old_filename = old_key.rsplit("/", 1)
+    target_filename = _resolve_target_filename(old_filename, body.new_filename)
+    new_key = f"{folder}/{target_filename}"
+
+    s3 = _get_s3()
+    try:
+        head = s3.head_object(Bucket=AWS_S3_BUCKET, Key=old_key)
+        content_type = head.get("ContentType") or mimetypes.guess_type(target_filename)[0] or "application/octet-stream"
+        s3_metadata = _encode_s3_metadata(body.caption, body.location, body.message)
+
+        s3.copy_object(
+            Bucket=AWS_S3_BUCKET,
+            Key=new_key,
+            CopySource={"Bucket": AWS_S3_BUCKET, "Key": old_key},
+            ContentType=content_type,
+            Metadata=s3_metadata,
+            MetadataDirective="REPLACE",
+        )
+        if new_key != old_key:
+            s3.delete_object(Bucket=AWS_S3_BUCKET, Key=old_key)
+    except (ClientError, BotoCoreError, Exception) as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to update S3 object: {exc}")
+
+    return {
+        "old_key": old_key,
+        "key": new_key,
+        "metadata": {k: unquote(v) for k, v in s3_metadata.items()},
+    }
 
 
 class PhotosImportRequest(BaseModel):

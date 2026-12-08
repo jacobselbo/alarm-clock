@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import { PageHeader } from '../components/PageHeader'
+import { TimeSelector } from '../components/TimeSelector'
+import { VirtualKeyboard } from '../components/VirtualKeyboard'
 import type { Alarm } from '../types'
 import { ALL_DAYS, formatAlarmTime } from '../utils/time'
 import './AlarmsPage.css'
@@ -41,6 +43,7 @@ export function AlarmsPage({
   const [newDays, setNewDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri'])
   const [newBedShaker, setNewBedShaker] = useState(false)
   const [newRequirePuzzle, setNewRequirePuzzle] = useState(false)
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
 
   const toggleDay = (day: string) => {
     setNewDays((prev) =>
@@ -169,13 +172,11 @@ export function AlarmsPage({
           <h2 className="section-heading">Add Alarm</h2>
           <form onSubmit={handleSubmit} className="add-alarm-form">
             <div className="form-group">
-              <label htmlFor="new-alarm-time">Time</label>
-              <input
-                id="new-alarm-time"
-                type="time"
+              <label>Time</label>
+              <TimeSelector
                 value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                required
+                is24Hour={is24Hour}
+                onChange={setNewTime}
               />
             </div>
             <div className="form-group">
@@ -183,9 +184,11 @@ export function AlarmsPage({
               <input
                 id="new-alarm-label"
                 type="text"
-                placeholder="e.g. Workout, School"
+                readOnly
+                placeholder="Tap to type label"
                 value={newLabel}
-                onChange={(e) => setNewLabel(e.target.value)}
+                onClick={() => setIsKeyboardOpen(true)}
+                style={{ cursor: 'pointer' }}
               />
             </div>
             <div className="form-group">
@@ -233,6 +236,14 @@ export function AlarmsPage({
           </form>
         </section>
       </div>
+
+      <VirtualKeyboard
+        isOpen={isKeyboardOpen}
+        value={newLabel}
+        label="Alarm Label"
+        onChange={setNewLabel}
+        onClose={() => setIsKeyboardOpen(false)}
+      />
     </main>
   )
 }

@@ -8,6 +8,7 @@ class MessageCommand(BaseModel):
     sender: Optional[str] = "Server"
     media_url: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
+    after_dismiss_audio_url: Optional[str] = None
 
     @model_validator(mode="after")
     def check_content_present(self):
@@ -20,6 +21,14 @@ class MediaCommand(BaseModel):
     url: str
     caption: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
+    after_dismiss_audio_url: Optional[str] = None
+
+
+class SoundCommand(BaseModel):
+    id: Optional[str] = None
+    url: str
+    title: Optional[str] = None
+    mode: Literal["play_now", "after_next_alarm"] = "play_now"
 
 
 class ActiveDisplayState(BaseModel):

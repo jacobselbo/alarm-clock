@@ -97,12 +97,23 @@
 }
 
 .picture-frame-meta {
+  position: fixed;
+  top: 20px;
+  left: 112px;
+  right: 112px;
+  z-index: 6;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 14px;
-  margin-top: 6px;
   flex-wrap: wrap;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.picture-frame-meta.idle-hidden {
+  opacity: 0;
+  transform: translateY(-24px);
+  pointer-events: none;
 }
 
 .picture-frame-caption {

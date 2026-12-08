@@ -7,8 +7,8 @@ from typing import Literal, Optional
 import paho.mqtt.client as mqtt
 from pydantic import BaseModel
 
-from app.models.command import ActiveDisplayState, MediaCommand, MessageCommand
-from app.state import set_active_display
+from app.models.command import ActiveDisplayState, MediaCommand, MessageCommand, SoundCommand
+from app.state import apply_sound_command, set_active_display
 
 logger = logging.getLogger("app.mqtt")
 
@@ -61,6 +61,9 @@ def _handle_command_payload(topic: str, payload_bytes: bytes) -> None:
                 media=cmd,
             )
         )
+    elif topic.endswith("/sound") or action == "sound":
+        cmd = SoundCommand.model_validate(data)
+        apply_sound_command(cmd)
     elif topic.endswith("/dismiss") or action == "dismiss":
         set_active_display(ActiveDisplayState(type="clock"))
 

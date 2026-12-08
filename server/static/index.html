@@ -344,6 +344,20 @@
       font-size: 0.9rem;
       margin: 0.5rem 0;
     }
+
+    dialog.edit-dialog {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      padding: 1.25rem;
+      width: min(460px, calc(100vw - 2rem));
+      max-width: 100%;
+    }
+
+    dialog.edit-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -374,8 +388,20 @@
               <textarea id="msg-text" name="text" rows="3" placeholder="Good morning! Time for coffee"></textarea>
             </div>
             <div class="field">
-              <label for="msg-url">Image or GIF URL (optional if Message text is set)</label>
+              <label for="msg-photo-s3">Photo from S3 (optional)</label>
+              <select id="msg-photo-s3" name="photo_s3_key">
+                <option value="">(None)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="msg-url">Image or GIF URL (optional if Message text or S3 Photo is set)</label>
               <input type="url" id="msg-url" name="url" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label for="msg-audio-s3">Audio from S3 to play after dismiss (optional)</label>
+              <select id="msg-audio-s3" name="audio_s3_key">
+                <option value="">(None)</option>
+              </select>
             </div>
             <div class="field">
               <label for="msg-sender">Sender</label>
@@ -413,6 +439,10 @@
                 <input type="file" id="upload-file" name="file" accept="image/*,audio/*,.heic,.heif" multiple>
                 <div id="drop-zone-label" class="drop-zone-hint">Drag &amp; drop from Photos.app or Finder, or click to browse</div>
               </div>
+            </div>
+            <div class="field">
+              <label for="upload-custom-name">File name (optional)</label>
+              <input type="text" id="upload-custom-name" name="custom_name" placeholder="Leave blank to keep original filename">
             </div>
             <div id="background-meta-fields" hidden>
               <div class="row">
@@ -456,6 +486,33 @@
     </main>
   </div>
 
+  <dialog id="edit-s3-dialog" class="edit-dialog" aria-labelledby="edit-dialog-title">
+    <h2 id="edit-dialog-title">Edit S3 File &amp; Metadata</h2>
+    <form id="edit-s3-form" method="dialog">
+      <input type="hidden" id="edit-old-key" name="key">
+      <div class="field">
+        <label for="edit-new-filename">File name</label>
+        <input type="text" id="edit-new-filename" name="new_filename" required>
+      </div>
+      <div class="field">
+        <label for="edit-caption">Title / Caption</label>
+        <input type="text" id="edit-caption" name="caption" placeholder="Optional caption">
+      </div>
+      <div class="field">
+        <label for="edit-location">Location</label>
+        <input type="text" id="edit-location" name="location" placeholder="Optional location">
+      </div>
+      <div class="field">
+        <label for="edit-message">Personalized message</label>
+        <textarea id="edit-message" name="message" rows="2" placeholder="Optional note"></textarea>
+      </div>
+      <div class="actions" style="justify-content: flex-end;">
+        <button type="button" id="edit-cancel-btn" class="secondary">Cancel</button>
+        <button type="submit">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     const toastEl = document.getElementById("toast");
 
@@ -492,7 +549,40 @@
       }
     }
 
+    function populateS3Select(selectEl, items) {
+      const current = selectEl.value;
+      selectEl.textContent = "";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "(None)";
+      selectEl.appendChild(noneOpt);
+      for (const item of items) {
+        const opt = document.createElement("option");
+        opt.value = item.key;
+        opt.textContent = item.key;
+        selectEl.appendChild(opt);
+      }
+      if (Array.from(selectEl.options).some((o) => o.value === current)) {
+        selectEl.value = current;
+      }
+    }
+
+    async function loadS3Selectors() {
+      try {
+        const res = await fetch("/api/s3/objects?prefix=");
+        const data = await res.json();
+        if (!res.ok) return;
+        const photos = data.objects.filter((o) => /\.(png|jpe?g|gif|webp|svg)$/i.test(o.key));
+        const sounds = data.objects.filter((o) => /\.(mp3|wav|ogg|m4a|aac)$/i.test(o.key));
+        populateS3Select(document.getElementById("msg-photo-s3"), photos);
+        populateS3Select(document.getElementById("msg-audio-s3"), sounds);
+      } catch (err) {
+        // Non-blocking: dropdowns simply stay at (None) if S3 cannot be reached
+      }
+    }
+
     async function loadS3Objects() {
+      loadS3Selectors();
       const grid = document.getElementById("media-grid");
       const prefix = document.getElementById("prefix-filter").value;
       grid.textContent = "Loading...";
@@ -579,6 +669,68 @@
             actions.appendChild(sendBtn);
           }
 
+          if (/\.(mp3|wav|ogg|m4a|aac)$/.test(lower)) {
+            const playBtn = document.createElement("button");
+            playBtn.type = "button";
+            playBtn.textContent = "Play on Pi";
+            playBtn.addEventListener("click", async () => {
+              playBtn.disabled = true;
+              try {
+                const resp = await fetch("/api/commands/sound", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    s3_key: item.key,
+                    title: item.key.split("/").pop(),
+                    mode: "play_now",
+                  }),
+                });
+                const out = await resp.json();
+                if (!resp.ok) throw new Error(out.detail || "Failed to send sound");
+                showToast("Playing " + item.key + " on Pi");
+              } catch (e) {
+                showToast(e.message, true);
+              } finally {
+                playBtn.disabled = false;
+              }
+            });
+            actions.appendChild(playBtn);
+
+            const queueBtn = document.createElement("button");
+            queueBtn.type = "button";
+            queueBtn.className = "secondary";
+            queueBtn.textContent = "Queue After Alarm";
+            queueBtn.addEventListener("click", async () => {
+              queueBtn.disabled = true;
+              try {
+                const resp = await fetch("/api/commands/sound", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    s3_key: item.key,
+                    title: item.key.split("/").pop(),
+                    mode: "after_next_alarm",
+                  }),
+                });
+                const out = await resp.json();
+                if (!resp.ok) throw new Error(out.detail || "Failed to queue sound");
+                showToast("Queued " + item.key + " to play after next alarm");
+              } catch (e) {
+                showToast(e.message, true);
+              } finally {
+                queueBtn.disabled = false;
+              }
+            });
+            actions.appendChild(queueBtn);
+          }
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "secondary";
+          editBtn.textContent = "Edit";
+          editBtn.addEventListener("click", () => openEditDialog(item));
+          actions.appendChild(editBtn);
+
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "danger";
@@ -625,8 +777,10 @@
       const fd = new FormData(form);
       const text = String(fd.get("text") || "").trim();
       const url = String(fd.get("url") || "").trim();
-      if (!text && !url) {
-        showToast("Enter a message, a media URL, or both", true);
+      const photoS3Key = String(fd.get("photo_s3_key") || "").trim();
+      const audioS3Key = String(fd.get("audio_s3_key") || "").trim();
+      if (!text && !url && !photoS3Key) {
+        showToast("Enter a message, select an S3 photo, or enter a media URL", true);
         return;
       }
       btn.disabled = true;
@@ -638,7 +792,9 @@
             text: text || null,
             sender: String(fd.get("sender") || "").trim() || "Mac Controller",
             url: url || null,
-            media_type: url.toLowerCase().split("?")[0].endsWith(".gif") ? "gif" : "image",
+            photo_s3_key: photoS3Key || null,
+            audio_s3_key: audioS3Key || null,
+            media_type: (url || photoS3Key).toLowerCase().split("?")[0].endsWith(".gif") ? "gif" : "image",
           }),
         });
         const out = await res.json();
@@ -699,11 +855,24 @@
       btn.disabled = true;
       try {
         const baseFd = new FormData(form);
+        const rawCustomName = String(baseFd.get("custom_name") || "").trim();
         let lastOut = null;
-        for (const file of files) {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
           const fd = new FormData();
           fd.append("file", file);
           fd.append("folder", baseFd.get("folder"));
+          if (rawCustomName) {
+            if (files.length === 1) {
+              fd.append("custom_name", rawCustomName);
+            } else {
+              const dotIdx = rawCustomName.lastIndexOf(".");
+              const numbered = dotIdx > 0
+                ? `${rawCustomName.slice(0, dotIdx)}-${i + 1}${rawCustomName.slice(dotIdx)}`
+                : `${rawCustomName}-${i + 1}`;
+              fd.append("custom_name", numbered);
+            }
+          }
           if (baseFd.get("caption")) fd.append("caption", baseFd.get("caption"));
           if (baseFd.get("location")) fd.append("location", baseFd.get("location"));
           if (baseFd.get("message")) fd.append("message", baseFd.get("message"));
@@ -765,6 +934,51 @@
         showToast("Dismiss command published to " + out.topic);
       } catch (err) {
         showToast(err.message, true);
+      }
+    });
+
+    const editDialog = document.getElementById("edit-s3-dialog");
+    const editForm = document.getElementById("edit-s3-form");
+
+    function openEditDialog(item) {
+      document.getElementById("edit-old-key").value = item.key;
+      document.getElementById("edit-new-filename").value = item.key.split("/").pop() || "";
+      document.getElementById("edit-caption").value = item.metadata?.caption || "";
+      document.getElementById("edit-location").value = item.metadata?.location || "";
+      document.getElementById("edit-message").value = item.metadata?.message || "";
+      editDialog.showModal();
+    }
+
+    document.getElementById("edit-cancel-btn").addEventListener("click", () => {
+      editDialog.close();
+    });
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = editForm.querySelector("button[type='submit']");
+      btn.disabled = true;
+      try {
+        const fd = new FormData(editForm);
+        const res = await fetch("/api/s3/objects", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key: String(fd.get("key") || ""),
+            new_filename: String(fd.get("new_filename") || "").trim() || null,
+            caption: String(fd.get("caption") || "").trim() || null,
+            location: String(fd.get("location") || "").trim() || null,
+            message: String(fd.get("message") || "").trim() || null,
+          }),
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.detail || "Failed to update S3 object");
+        editDialog.close();
+        showToast("Updated " + out.key);
+        loadS3Objects();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
       }
     });
 

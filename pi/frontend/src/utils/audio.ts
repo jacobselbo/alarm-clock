@@ -47,6 +47,66 @@ export const ALARM_SOUND_OPTIONS = [
 
 let activeAlarmAudio: HTMLAudioElement | null = null
 let activeCleanup: (() => void) | null = null
+let activeRemoteAudio: HTMLAudioElement | null = null
+let activeRemoteCleanup: (() => void) | null = null
+
+export function setAlarmAudioVolume(volume: number): void {
+  if (activeAlarmAudio) {
+    activeAlarmAudio.volume = Math.max(0, Math.min(1, volume))
+  }
+}
+
+export function setRemoteSoundVolume(volume: number): void {
+  if (activeRemoteAudio) {
+    activeRemoteAudio.volume = Math.max(0, Math.min(1, volume))
+  }
+}
+
+export function stopRemoteSound(): void {
+  if (activeRemoteCleanup) {
+    activeRemoteCleanup()
+    activeRemoteCleanup = null
+  }
+  if (activeRemoteAudio) {
+    activeRemoteAudio.pause()
+    activeRemoteAudio.currentTime = 0
+    activeRemoteAudio = null
+  }
+}
+
+export function playRemoteSound(
+  url: string,
+  options?: { volume?: number; onEnded?: () => void }
+): void {
+  stopRemoteSound()
+  const audio = new Audio(url)
+  audio.volume = Math.max(0, Math.min(1, options?.volume ?? 1))
+  activeRemoteAudio = audio
+
+  const handleEnded = () => {
+    stopRemoteSound()
+    options?.onEnded?.()
+  }
+
+  const handleError = () => {
+    console.warn(`Could not load remote sound: ${url}`)
+    stopRemoteSound()
+    options?.onEnded?.()
+  }
+
+  audio.addEventListener('ended', handleEnded)
+  audio.addEventListener('error', handleError)
+  activeRemoteCleanup = () => {
+    audio.removeEventListener('ended', handleEnded)
+    audio.removeEventListener('error', handleError)
+  }
+
+  audio.play().catch((err) => {
+    console.warn('Remote sound playback blocked or failed:', err)
+    stopRemoteSound()
+    options?.onEnded?.()
+  })
+}
 
 export function stopAlarmAudio(): void {
   if (activeCleanup) {
@@ -62,7 +122,7 @@ export function stopAlarmAudio(): void {
 
 export function playAlarmAudio(
   soundKey = DEFAULT_ALARM_SOUND,
-  options?: { loop?: boolean; onEnded?: () => void }
+  options?: { loop?: boolean; volume?: number; onEnded?: () => void }
 ): void {
   stopAlarmAudio()
 
@@ -76,6 +136,7 @@ export function playAlarmAudio(
   if (!config) return
 
   const audio = new Audio(config.url)
+  audio.volume = Math.max(0, Math.min(1, options?.volume ?? 1))
   activeAlarmAudio = audio
 
   const start = Math.max(0, config.startSeconds)

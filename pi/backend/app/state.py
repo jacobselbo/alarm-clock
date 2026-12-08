@@ -1,15 +1,19 @@
 import asyncio
 import logging
 from datetime import datetime, timedelta
+from typing import Optional
+from uuid import uuid4
 from sqlmodel import Session, select
 
 from app.database import engine
 from app.models.alarm import Alarm, AlarmRead
-from app.models.command import ActiveDisplayState
+from app.models.command import ActiveDisplayState, SoundCommand
 
 logger = logging.getLogger("app.state")
 
 active_display: ActiveDisplayState = ActiveDisplayState()
+active_sound: Optional[SoundCommand] = None
+queued_sound: Optional[SoundCommand] = None
 last_triggered_minute: str = ""
 
 
@@ -20,6 +24,38 @@ def get_active_display() -> ActiveDisplayState:
 def set_active_display(state: ActiveDisplayState) -> None:
     global active_display
     active_display = state
+
+
+def get_active_sound() -> Optional[SoundCommand]:
+    return active_sound
+
+
+def get_queued_sound() -> Optional[SoundCommand]:
+    return queued_sound
+
+
+def apply_sound_command(cmd: SoundCommand) -> SoundCommand:
+    global active_sound, queued_sound
+    stamped = cmd.model_copy(update={"id": cmd.id or uuid4().hex})
+    if stamped.mode == "after_next_alarm":
+        queued_sound = stamped
+    else:
+        active_sound = stamped
+    return stamped
+
+
+def clear_active_sound() -> None:
+    global active_sound
+    active_sound = None
+
+
+def promote_queued_sound() -> Optional[SoundCommand]:
+    global active_sound, queued_sound
+    if queued_sound is None:
+        return None
+    active_sound = queued_sound.model_copy(update={"id": uuid4().hex, "mode": "play_now"})
+    queued_sound = None
+    return active_sound
 
 
 async def alarm_checker_loop():

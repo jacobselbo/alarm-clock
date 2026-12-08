@@ -23,6 +23,7 @@ import type {
   MqttStatus,
   PhotoIntervalSeconds,
   PhotoTransition,
+  VolumeLevel,
 } from '../types'
 import './SettingsPage.css'
 
@@ -63,9 +64,46 @@ const DEBUG_MODE_OPTIONS: SegmentedOption<'off' | 'on'>[] = [
   { value: 'on', label: 'On' },
 ]
 
+const VOLUME_LEVELS: { value: VolumeLevel; label: string }[] = [
+  { value: 0.25, label: '25%' },
+  { value: 0.5, label: '50%' },
+  { value: 0.75, label: '75%' },
+  { value: 1, label: '100%' },
+]
+
+function VolumeMeterControl({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: VolumeLevel
+  onChange: (volume: VolumeLevel) => void
+  ariaLabel: string
+}) {
+  return (
+    <div className="volume-meter" role="group" aria-label={ariaLabel}>
+      {VOLUME_LEVELS.map((step) => {
+        const isActive = value >= step.value
+        return (
+          <button
+            key={step.value}
+            type="button"
+            className={`volume-step ${isActive ? 'active' : ''}`}
+            aria-label={`${ariaLabel} ${step.label}`}
+            aria-pressed={value === step.value}
+            onClick={() => onChange(step.value)}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
 interface SettingsPageProps {
   is24Hour: boolean
   alarmSound: string
+  alarmVolume: VolumeLevel
+  otherSoundVolume: VolumeLevel
   photoTransition: PhotoTransition
   photoIntervalSeconds: PhotoIntervalSeconds
   idleTimeoutSeconds: IdleTimeoutSeconds
@@ -75,6 +113,8 @@ interface SettingsPageProps {
   mqttStatus: MqttStatus
   onChange24Hour: (is24Hour: boolean) => void
   onChangeAlarmSound: (sound: string) => void
+  onChangeAlarmVolume: (volume: VolumeLevel) => void
+  onChangeOtherSoundVolume: (volume: VolumeLevel) => void
   onChangePhotoTransition: (transition: PhotoTransition) => void
   onChangePhotoIntervalSeconds: (seconds: PhotoIntervalSeconds) => void
   onChangeIdleTimeoutSeconds: (seconds: IdleTimeoutSeconds) => void
@@ -123,6 +163,8 @@ function getMqttStatusDisplay(mqttStatus: MqttStatus): {
 export const SettingsPage = memo(function SettingsPage({
   is24Hour,
   alarmSound,
+  alarmVolume,
+  otherSoundVolume,
   photoTransition,
   photoIntervalSeconds,
   idleTimeoutSeconds,
@@ -132,6 +174,8 @@ export const SettingsPage = memo(function SettingsPage({
   mqttStatus,
   onChange24Hour,
   onChangeAlarmSound,
+  onChangeAlarmVolume,
+  onChangeOtherSoundVolume,
   onChangePhotoTransition,
   onChangePhotoIntervalSeconds,
   onChangeIdleTimeoutSeconds,
@@ -156,6 +200,7 @@ export const SettingsPage = memo(function SettingsPage({
     setIsTestingSound(true)
     playAlarmAudio(alarmSound, {
       loop: false,
+      volume: alarmVolume,
       onEnded: () => setIsTestingSound(false),
     })
   }
@@ -218,6 +263,36 @@ export const SettingsPage = memo(function SettingsPage({
                 {isTestingSound ? <Square size={18} /> : <Play size={18} />}
               </button>
             </div>
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Volume2 size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Alarm Volume</span>
+                <p className="setting-subtitle">Volume level for ringing alarms</p>
+              </div>
+            </div>
+            <VolumeMeterControl
+              value={alarmVolume}
+              onChange={onChangeAlarmVolume}
+              ariaLabel="Alarm Volume"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Volume2 size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Other Sound Volume</span>
+                <p className="setting-subtitle">Volume level for remote &amp; queued sounds</p>
+              </div>
+            </div>
+            <VolumeMeterControl
+              value={otherSoundVolume}
+              onChange={onChangeOtherSoundVolume}
+              ariaLabel="Other Sound Volume"
+            />
           </div>
         </section>
 
