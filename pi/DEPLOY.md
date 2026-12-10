@@ -208,7 +208,34 @@ Add a cron job (`crontab -e`) to check for new GitHub Releases every hour:
 
 ---
 
-## 8. Troubleshooting
+## 8. Bed Shaker Hardware Setup (GPIO 12 / Pin 32)
+
+The backend (`pi/backend/app/bed_shaker.py`) automatically drives the bed shaker whenever an active alarm has `bed_shaker: true` (including Debug Area tests) and turns it off on dismiss, snooze, 5-minute timeout, or service shutdown.
+
+1. **Wiring (3-pin JST-PH / Dupont to Pi 4 GPIO header):**
+   - **Red (`V+`)** → **Pin 2** (`5V`)
+   - **Black (`GND`)** → **Pin 6** (`GND`)
+   - **White/Yellow (`In`)** → **Pin 32** (`GPIO 12`)
+
+2. **Grant GPIO permissions to your user:**
+   ```bash
+   sudo usermod -aG gpio "$USER"
+   ```
+   *(Reboot or log out and back in for group membership to take effect.)*
+
+3. **Optional — Enable 3.3V Hardware PWM on GPIO 12:**
+   By default, the backend uses `pinctrl` (pre-installed on Raspberry Pi OS) to toggle GPIO 12. To use true hardware PWM (and allow duty-cycle dimming via `BED_SHAKER_DUTY_CYCLE=0.0..1.0` in `.env`), add this line to `/boot/firmware/config.txt` and reboot:
+   ```ini
+   dtoverlay=pwm,pin=12,func=4
+   ```
+   Optional `.env` overrides:
+   - `BED_SHAKER_GPIO_PIN=12` (default `12`)
+   - `BED_SHAKER_DUTY_CYCLE=1.0` (`0.0`–`1.0`, applies to hardware PWM)
+   - `BED_SHAKER_PULSE=true` (`true` = 0.8s on / 0.4s off pulse, `false` = continuous)
+
+---
+
+## 9. Troubleshooting
 
 | Symptom | Check / Fix |
 | :--- | :--- |

@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
 
+from app.bed_shaker import cleanup_bed_shaker
 from app.database import init_db
 from app.mqtt_client import start_mqtt_client, stop_mqtt_client
 from app.routers import alarms, commands, photos, s3_media, status
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     checker_task.cancel()
     photo_sync_task.cancel()
     stop_mqtt_client()
+    cleanup_bed_shaker()
 
 
 app = FastAPI(

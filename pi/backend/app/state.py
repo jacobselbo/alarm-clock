@@ -5,6 +5,7 @@ from typing import Optional
 from uuid import uuid4
 from sqlmodel import Session, select
 
+from app.bed_shaker import sync_bed_shaker_for_display
 from app.database import engine
 from app.models.alarm import Alarm, AlarmRead
 from app.models.command import ActiveDisplayState, SoundCommand
@@ -24,6 +25,7 @@ def get_active_display() -> ActiveDisplayState:
 def set_active_display(state: ActiveDisplayState) -> None:
     global active_display
     active_display = state
+    sync_bed_shaker_for_display(state)
 
 
 def get_active_sound() -> Optional[SoundCommand]:
@@ -67,12 +69,12 @@ async def alarm_checker_loop():
         current_time_str = now.strftime("%H:%M")
         current_day = day_map[now.weekday()]
 
-        # Expire temporary message/media commands
+        # Expire temporary message/media commands (and 5-minute alarm timeout)
         if active_display.expires_at:
             try:
                 exp = datetime.fromisoformat(active_display.expires_at)
-                if now >= exp and active_display.type in ("message", "media"):
-                    active_display = ActiveDisplayState(type="clock")
+                if now >= exp and active_display.type in ("message", "media", "alarm"):
+                    set_active_display(ActiveDisplayState(type="clock"))
             except Exception:
                 pass
 
@@ -104,10 +106,12 @@ async def alarm_checker_loop():
                                     alarm.enabled = False
                                     session.add(alarm)
                                 session.commit()
-                            active_display = ActiveDisplayState(
-                                type="alarm",
-                                alarm=alarm_read,
-                                expires_at=(now + timedelta(minutes=5)).isoformat(),
+                            set_active_display(
+                                ActiveDisplayState(
+                                    type="alarm",
+                                    alarm=alarm_read,
+                                    expires_at=(now + timedelta(minutes=5)).isoformat(),
+                                )
                             )
                             break
             except Exception as exc:
