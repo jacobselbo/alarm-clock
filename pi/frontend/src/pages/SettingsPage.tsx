@@ -8,7 +8,6 @@ import {
   Monitor,
   Play,
   Server,
-  Settings,
   Square,
   Timer,
   Volume2,

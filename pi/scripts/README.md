@@ -25,3 +25,12 @@ To check for updates every hour on the Raspberry Pi:
 ```cron
 0 * * * * /home/pi/alarm-clock-pi/scripts/update.sh -r <owner>/<repo> >> /home/pi/alarm-clock-pi/update.log 2>&1
 ```
+
+## `kiosk.sh`
+
+Waits for `http://127.0.0.1:8000/api/health` to become healthy, then launches Chromium (`chromium` or `chromium-browser`) in fullscreen kiosk mode under the `cage` Wayland compositor with `--autoplay-policy=no-user-gesture-required` so alarm audio can play without a prior touch/click.
+
+### Environment Variables
+- `KIOSK_URL` (default: `http://127.0.0.1:8000`)
+- `KIOSK_HEALTH_URL` (default: `${KIOSK_URL}/api/health`)
+- `KIOSK_WAIT_SECONDS` (default: `30`)

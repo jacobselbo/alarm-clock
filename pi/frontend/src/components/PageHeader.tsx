@@ -6,7 +6,7 @@ interface PageHeaderProps {
   subtitle: string
 }
 
-export function PageHeader({ icon, title, subtitle }: PageHeaderProps) {
+export function PageHeader(_props: PageHeaderProps) {
   return (
     <div className="subpage-header">
       <div className="subpage-title">
