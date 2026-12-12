@@ -63,6 +63,7 @@ export interface MqttStatus {
 export interface StatusResponse {
   current_time: string
   current_date: string
+  version?: string
   display: ActiveDisplayState
   active_sound?: SoundCommand | null
   queued_sound?: SoundCommand | null

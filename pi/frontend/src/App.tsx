@@ -118,6 +118,7 @@ export default function App() {
   const [activeDisplay, setActiveDisplay] = useState<ActiveDisplayState>({ type: 'clock' })
   const [isBackendConnected, setIsBackendConnected] = useState(false)
   const [mqttStatus, setMqttStatus] = useState<MqttStatus>(DEFAULT_MQTT_STATUS)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
 
   const [activePage, setActivePage] = useState<PageView>('home')
   const [isIdle, setIsIdle] = useState(false)
@@ -302,6 +303,9 @@ export default function App() {
           const data: StatusResponse = await res.json()
           setActiveDisplay(data.display)
           setIsBackendConnected(true)
+          if (data.version) {
+            setAppVersion(data.version)
+          }
           if (data.mqtt) {
             setMqttStatus(data.mqtt)
           }
@@ -609,6 +613,7 @@ export default function App() {
           debugMode={debugMode}
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
+          appVersion={appVersion}
           onChange24Hour={setIs24Hour}
           onChangeAlarmSound={setAlarmSound}
           onChangeAlarmVolume={setAlarmVolume}

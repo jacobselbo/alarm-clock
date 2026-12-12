@@ -9,6 +9,7 @@ import {
   Play,
   Server,
   Square,
+  Tag,
   Timer,
   Volume2,
 } from 'lucide-react'
@@ -110,6 +111,7 @@ interface SettingsPageProps {
   debugMode: boolean
   isBackendConnected: boolean
   mqttStatus: MqttStatus
+  appVersion: string | null
   onChange24Hour: (is24Hour: boolean) => void
   onChangeAlarmSound: (sound: string) => void
   onChangeAlarmVolume: (volume: VolumeLevel) => void
@@ -171,6 +173,7 @@ export const SettingsPage = memo(function SettingsPage({
   debugMode,
   isBackendConnected,
   mqttStatus,
+  appVersion,
   onChange24Hour,
   onChangeAlarmSound,
   onChangeAlarmVolume,
@@ -396,6 +399,19 @@ export const SettingsPage = memo(function SettingsPage({
             <div className="status-pill">
               <span className={`status-dot ${mqttDisplay.dotClass}`} />
               <span>{mqttDisplay.label}</span>
+            </div>
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Tag size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">App Version</span>
+                <p className="setting-subtitle">Installed release version</p>
+              </div>
+            </div>
+            <div className="status-pill">
+              <span>{appVersion ?? 'Unknown'}</span>
             </div>
           </div>
 
