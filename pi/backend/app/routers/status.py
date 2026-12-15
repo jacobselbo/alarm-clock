@@ -82,7 +82,6 @@ def trigger_force_update():
         repo,
         "-d",
         str(install_dir),
-        "-f",
     ]
     if service_name:
         cmd.extend(["-s", service_name])

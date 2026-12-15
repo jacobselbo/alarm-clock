@@ -449,7 +449,7 @@ export const SettingsPage = memo(function SettingsPage({
                 disabled={isUpdating || !isBackendConnected}
               >
                 <RefreshCw size={18} />
-                <span>{isUpdating ? 'Updating...' : 'Force Update'}</span>
+                <span>{isUpdating ? 'Updating...' : 'Update'}</span>
               </button>
             </div>
           </div>
