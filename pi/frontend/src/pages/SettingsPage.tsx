@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Monitor,
   Play,
+  Power,
   RefreshCw,
   Server,
   Square,
@@ -188,6 +189,9 @@ export const SettingsPage = memo(function SettingsPage({
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [updateFeedback, setUpdateFeedback] = useState<string | null>(null)
+  const [confirmReboot, setConfirmReboot] = useState(false)
+  const [isRebooting, setIsRebooting] = useState(false)
+  const [rebootFeedback, setRebootFeedback] = useState<string | null>(null)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -218,27 +222,54 @@ export const SettingsPage = memo(function SettingsPage({
     onChangeAlarmSound(nextSound)
   }
 
-  const handleForceUpdate = async () => {
+  const handleCheckUpdate = async () => {
     setIsUpdating(true)
-    setUpdateFeedback('Starting update...')
+    setUpdateFeedback('Checking for updates...')
     try {
       const res = await fetch('/api/update', { method: 'POST' })
       const data = await res.json().catch(() => null)
       if (res.ok) {
-        setUpdateFeedback(data?.message || 'Update started; restarting shortly')
+        setUpdateFeedback(data?.message || 'Update check started')
       } else {
-        setUpdateFeedback(data?.detail || 'Failed to start update')
+        setUpdateFeedback(data?.detail || 'Failed to check for updates')
         setIsUpdating(false)
         return
       }
     } catch {
-      setUpdateFeedback('Could not reach backend to start update')
+      setUpdateFeedback('Could not reach backend to check for updates')
       setIsUpdating(false)
       return
     }
     window.setTimeout(() => {
       setIsUpdating(false)
     }, 15000)
+  }
+
+  useEffect(() => {
+    if (!confirmReboot) return
+    const timer = window.setTimeout(() => setConfirmReboot(false), 4000)
+    return () => window.clearTimeout(timer)
+  }, [confirmReboot])
+
+  const handleRebootPi = async () => {
+    if (!confirmReboot) {
+      setConfirmReboot(true)
+      return
+    }
+    setConfirmReboot(false)
+    setIsRebooting(true)
+    setRebootFeedback('Rebooting Raspberry Pi...')
+    try {
+      const res = await fetch('/api/reboot', { method: 'POST' })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setRebootFeedback(data?.detail || 'Failed to reboot Raspberry Pi')
+        setIsRebooting(false)
+      }
+    } catch {
+      setRebootFeedback('Could not reach backend to reboot')
+      setIsRebooting(false)
+    }
   }
 
   return (
@@ -445,13 +476,40 @@ export const SettingsPage = memo(function SettingsPage({
               <button
                 type="button"
                 className="setting-test-btn"
-                onClick={handleForceUpdate}
+                onClick={handleCheckUpdate}
                 disabled={isUpdating || !isBackendConnected}
               >
                 <RefreshCw size={18} />
-                <span>{isUpdating ? 'Updating...' : 'Update'}</span>
+                <span>{isUpdating ? 'Checking...' : 'Check Update'}</span>
               </button>
             </div>
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Power size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Restart Pi</span>
+                <p className="setting-subtitle">
+                  {rebootFeedback || 'Reboot the Raspberry Pi'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`setting-test-btn ${confirmReboot ? 'playing' : ''}`}
+              onClick={handleRebootPi}
+              disabled={isRebooting || !isBackendConnected}
+            >
+              <Power size={18} />
+              <span>
+                {isRebooting
+                  ? 'Rebooting...'
+                  : confirmReboot
+                    ? 'Confirm Restart'
+                    : 'Restart Pi'}
+              </span>
+            </button>
           </div>
 
           <div className="setting-row-inline">

@@ -54,8 +54,8 @@ def get_status():
 
 
 @router.post("/update", status_code=202)
-def trigger_force_update():
-    """Launch scripts/update.sh -f in the background to force-reinstall the latest release."""
+def trigger_update():
+    """Launch scripts/update.sh in the background to install a newer release if available."""
     global _update_process
     if _update_process is not None and _update_process.poll() is None:
         return {"status": "running", "message": "Update is already in progress"}
@@ -100,6 +100,22 @@ def trigger_force_update():
 
     return {
         "status": "started",
-        "message": "Force update started; backend will restart if a release is installed.",
+        "message": "Update check started; backend will restart if a newer release is available.",
         "pid": _update_process.pid,
     }
+
+
+@router.post("/reboot", status_code=202)
+def trigger_reboot():
+    """Reboot the Raspberry Pi."""
+    try:
+        subprocess.Popen(
+            ["sudo", "reboot"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to initiate reboot: {exc}") from exc
+
+    return {"status": "rebooting", "message": "Raspberry Pi is rebooting..."}
