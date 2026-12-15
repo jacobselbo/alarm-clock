@@ -81,10 +81,18 @@ if STATIC_DIR.is_dir():
             raise HTTPException(status_code=404, detail="API endpoint not found")
 
         requested_file = (STATIC_DIR / full_path).resolve()
-        if full_path and requested_file.is_file() and requested_file.is_relative_to(STATIC_DIR.resolve()):
+        if (
+            full_path
+            and full_path != "index.html"
+            and requested_file.is_file()
+            and requested_file.is_relative_to(STATIC_DIR.resolve())
+        ):
             return FileResponse(requested_file)
 
         index_file = STATIC_DIR / "index.html"
         if index_file.is_file():
-            return FileResponse(index_file)
+            return FileResponse(
+                index_file,
+                headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+            )
         raise HTTPException(status_code=404, detail="Frontend not found")

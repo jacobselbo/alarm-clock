@@ -31,6 +31,9 @@ fi
 
 exec cage -s -- "$CHROMIUM_BIN" \
   --kiosk \
+  --ozone-platform=wayland \
+  --enable-gpu-rasterization \
+  --ignore-gpu-blocklist \
   --noerrdialogs \
   --disable-infobars \
   --disable-session-crashed-bubble \

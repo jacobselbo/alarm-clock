@@ -46,7 +46,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  cursor: none !important;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
