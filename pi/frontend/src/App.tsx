@@ -146,6 +146,7 @@ export default function App() {
 
   const otherSoundVolumeRef = useRef(otherSoundVolume)
   const lastPlayedSoundIdRef = useRef<string | null>(null)
+  const initialVersionRef = useRef<string | null>(null)
 
   useEffect(() => {
     try {
@@ -304,6 +305,12 @@ export default function App() {
           setActiveDisplay(data.display)
           setIsBackendConnected(true)
           if (data.version) {
+            if (initialVersionRef.current === null) {
+              initialVersionRef.current = data.version
+            } else if (initialVersionRef.current !== data.version) {
+              window.location.reload()
+              return
+            }
             setAppVersion(data.version)
           }
           if (data.mqtt) {
