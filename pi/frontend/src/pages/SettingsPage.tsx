@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Monitor,
   Play,
+  RefreshCw,
   Server,
   Square,
   Tag,
@@ -185,6 +186,8 @@ export const SettingsPage = memo(function SettingsPage({
   onChangeDebugMode,
 }: SettingsPageProps) {
   const [isTestingSound, setIsTestingSound] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
+  const [updateFeedback, setUpdateFeedback] = useState<string | null>(null)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -213,6 +216,29 @@ export const SettingsPage = memo(function SettingsPage({
       setIsTestingSound(false)
     }
     onChangeAlarmSound(nextSound)
+  }
+
+  const handleForceUpdate = async () => {
+    setIsUpdating(true)
+    setUpdateFeedback('Starting update...')
+    try {
+      const res = await fetch('/api/update', { method: 'POST' })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        setUpdateFeedback(data?.message || 'Update started; restarting shortly')
+      } else {
+        setUpdateFeedback(data?.detail || 'Failed to start update')
+        setIsUpdating(false)
+        return
+      }
+    } catch {
+      setUpdateFeedback('Could not reach backend to start update')
+      setIsUpdating(false)
+      return
+    }
+    window.setTimeout(() => {
+      setIsUpdating(false)
+    }, 15000)
   }
 
   return (
@@ -407,11 +433,24 @@ export const SettingsPage = memo(function SettingsPage({
               <Tag size={28} className="setting-icon" />
               <div>
                 <span className="setting-title">App Version</span>
-                <p className="setting-subtitle">Installed release version</p>
+                <p className="setting-subtitle">
+                  {updateFeedback || 'Installed release version'}
+                </p>
               </div>
             </div>
-            <div className="status-pill">
-              <span>{appVersion ?? 'Unknown'}</span>
+            <div className="setting-sound-controls">
+              <div className="status-pill">
+                <span>{appVersion ?? 'Unknown'}</span>
+              </div>
+              <button
+                type="button"
+                className="setting-test-btn"
+                onClick={handleForceUpdate}
+                disabled={isUpdating || !isBackendConnected}
+              >
+                <RefreshCw size={18} />
+                <span>{isUpdating ? 'Updating...' : 'Force Update'}</span>
+              </button>
             </div>
           </div>
 

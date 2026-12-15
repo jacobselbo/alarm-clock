@@ -1,6 +1,9 @@
 from datetime import datetime
+import os
 from pathlib import Path
-from fastapi import APIRouter, Depends
+import subprocess
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, func, select
 
 from app.database import get_session
@@ -9,6 +12,7 @@ from app.mqtt_client import get_mqtt_status
 from app.state import get_active_display, get_active_sound, get_queued_sound
 
 router = APIRouter(prefix="/api", tags=["status"])
+_update_process: Optional[subprocess.Popen] = None
 
 
 def _get_app_version() -> str:
@@ -46,4 +50,57 @@ def get_status():
         "active_sound": get_active_sound(),
         "queued_sound": get_queued_sound(),
         "mqtt": get_mqtt_status(),
+    }
+
+
+@router.post("/update", status_code=202)
+def trigger_force_update():
+    """Launch scripts/update.sh -f in the background to force-reinstall the latest release."""
+    global _update_process
+    if _update_process is not None and _update_process.poll() is None:
+        return {"status": "running", "message": "Update is already in progress"}
+
+    backend_dir = Path(__file__).resolve().parent.parent.parent
+    install_dir = backend_dir.parent
+    update_script = install_dir / "scripts" / "update.sh"
+    if not update_script.is_file():
+        raise HTTPException(status_code=404, detail=f"Update script not found at {update_script}")
+
+    repo = os.getenv("GITHUB_REPO", "jacobselbo/alarm-clock").strip()
+    service_name = os.getenv("SYSTEMD_SERVICE", "alarm-clock").strip()
+    log_path = install_dir / "update.log"
+
+    env = os.environ.copy()
+    local_bin = str(Path.home() / ".local" / "bin")
+    current_path = env.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if local_bin not in current_path.split(":"):
+        env["PATH"] = f"{local_bin}:{current_path}"
+
+    cmd = [
+        str(update_script),
+        "-r",
+        repo,
+        "-d",
+        str(install_dir),
+        "-f",
+    ]
+    if service_name:
+        cmd.extend(["-s", service_name])
+
+    log_file = open(log_path, "ab")
+    try:
+        _update_process = subprocess.Popen(
+            cmd,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            env=env,
+        )
+    finally:
+        log_file.close()
+
+    return {
+        "status": "started",
+        "message": "Force update started; backend will restart if a release is installed.",
+        "pid": _update_process.pid,
     }
