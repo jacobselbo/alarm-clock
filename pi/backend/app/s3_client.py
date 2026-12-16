@@ -212,12 +212,22 @@ def sync_background_photos(allowed_extensions: set[str] | None = None) -> list[d
             else:
                 metadata = {
                     k: prev[k]
-                    for k in ("caption", "location", "message")
-                    if prev.get(k)
+                    for k in ("caption", "location", "message", "crop_x", "crop_y", "fit")
+                    if prev.get(k) is not None
                 }
 
             seen_filenames.add(filename)
             version_q = f"?v={etag}" if etag else ""
+            try:
+                crop_x = int(metadata["crop_x"]) if metadata.get("crop_x") is not None else None
+            except (TypeError, ValueError):
+                crop_x = None
+            try:
+                crop_y = int(metadata["crop_y"]) if metadata.get("crop_y") is not None else None
+            except (TypeError, ValueError):
+                crop_y = None
+            fit = metadata.get("fit") if metadata.get("fit") in ("cover", "contain") else None
+
             synced.append(
                 {
                     "id": key,
@@ -227,6 +237,9 @@ def sync_background_photos(allowed_extensions: set[str] | None = None) -> list[d
                     "caption": metadata.get("caption") or None,
                     "location": metadata.get("location") or None,
                     "message": metadata.get("message") or None,
+                    "crop_x": crop_x,
+                    "crop_y": crop_y,
+                    "fit": fit,
                 }
             )
 

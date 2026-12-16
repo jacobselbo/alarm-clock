@@ -5,8 +5,14 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models.alarm import Alarm, AlarmCreate, AlarmRead, AlarmUpdate
-from app.models.command import ActiveDisplayState
-from app.state import get_active_display, promote_queued_sound, set_active_display
+from app.models.command import ActiveDisplayState, SoundCommand
+from app.state import (
+    apply_sound_command,
+    get_active_display,
+    promote_queued_message,
+    promote_queued_sound,
+    set_active_display,
+)
 
 router = APIRouter(prefix="/api/alarms", tags=["alarms"])
 
@@ -118,10 +124,30 @@ def toggle_skip_next_alarm(alarm_id: str, session: Session = Depends(get_session
 def dismiss_active_alarm():
     current_display = get_active_display()
     triggered_sound = None
+    promoted_message = None
     if current_display.type == "alarm":
-        set_active_display(ActiveDisplayState(type="clock"))
-        triggered_sound = promote_queued_sound()
-    return {"message": "Alarm dismissed", "triggered_sound": triggered_sound}
+        promoted_message = promote_queued_message()
+        if promoted_message is not None:
+            set_active_display(ActiveDisplayState(type="message", message=promoted_message))
+            if (
+                promoted_message.after_dismiss_audio_url
+                and promoted_message.audio_timing == "during_message"
+            ):
+                triggered_sound = apply_sound_command(
+                    SoundCommand(
+                        url=promoted_message.after_dismiss_audio_url,
+                        mode="play_now",
+                    )
+                )
+        else:
+            set_active_display(ActiveDisplayState(type="clock"))
+        if triggered_sound is None:
+            triggered_sound = promote_queued_sound()
+    return {
+        "message": "Alarm dismissed",
+        "triggered_sound": triggered_sound,
+        "promoted_message": promoted_message,
+    }
 
 
 @router.post("/active/trigger")

@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app.bed_shaker import sync_bed_shaker_for_display
 from app.database import engine
 from app.models.alarm import Alarm, AlarmRead
-from app.models.command import ActiveDisplayState, SoundCommand
+from app.models.command import ActiveDisplayState, MessageCommand, SoundCommand
 
 logger = logging.getLogger("app.state")
 
@@ -24,6 +24,7 @@ class ActiveTimer(BaseModel):
 active_display: ActiveDisplayState = ActiveDisplayState()
 active_sound: Optional[SoundCommand] = None
 queued_sound: Optional[SoundCommand] = None
+queued_message: Optional[MessageCommand] = None
 active_timer: Optional[ActiveTimer] = None
 last_triggered_minute: str = ""
 
@@ -92,6 +93,25 @@ def promote_queued_sound() -> Optional[SoundCommand]:
     active_sound = queued_sound.model_copy(update={"id": uuid4().hex, "mode": "play_now"})
     queued_sound = None
     return active_sound
+
+
+def get_queued_message() -> Optional[MessageCommand]:
+    return queued_message
+
+
+def queue_message_command(cmd: MessageCommand) -> MessageCommand:
+    global queued_message
+    queued_message = cmd
+    return cmd
+
+
+def promote_queued_message() -> Optional[MessageCommand]:
+    global queued_message
+    if queued_message is None:
+        return None
+    msg = queued_message.model_copy(update={"mode": "show_now"})
+    queued_message = None
+    return msg
 
 
 async def alarm_checker_loop():

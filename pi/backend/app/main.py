@@ -12,7 +12,7 @@ load_dotenv()
 
 from app.bed_shaker import cleanup_bed_shaker
 from app.database import init_db
-from app.mqtt_client import start_mqtt_client, stop_mqtt_client
+from app.mqtt_client import publish_pi_status, start_mqtt_client, stop_mqtt_client
 from app.routers import alarms, commands, messages, photos, s3_media, settings, status, timers, weather, wifi
 from app.s3_client import sync_background_photos
 from app.state import alarm_checker_loop
@@ -29,6 +29,15 @@ async def _background_photo_sync_loop():
         await asyncio.sleep(300)
 
 
+async def _status_heartbeat_loop():
+    while True:
+        try:
+            await asyncio.to_thread(publish_pi_status)
+        except Exception as exc:
+            logger.debug("Status heartbeat publish failed: %s", exc)
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize SQLite database and create tables
@@ -37,10 +46,12 @@ async def lifespan(app: FastAPI):
     start_mqtt_client()
     checker_task = asyncio.create_task(alarm_checker_loop())
     photo_sync_task = asyncio.create_task(_background_photo_sync_loop())
+    heartbeat_task = asyncio.create_task(_status_heartbeat_loop())
     yield
     # Cleanup on shutdown
     checker_task.cancel()
     photo_sync_task.cancel()
+    heartbeat_task.cancel()
     stop_mqtt_client()
     cleanup_bed_shaker()
 

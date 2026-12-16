@@ -8,11 +8,19 @@ router = APIRouter(prefix="/api/commands", tags=["commands"])
 
 @router.post("/message")
 def post_message(cmd: MessageCommand):
+    if cmd.mode == "after_next_alarm":
+        from app.state import queue_message_command
+
+        queue_message_command(cmd)
+        return {"message": "Message queued for after next alarm"}
+
     display_state = ActiveDisplayState(
         type="message",
         message=cmd,
     )
     set_active_display(display_state)
+    if cmd.after_dismiss_audio_url and cmd.audio_timing == "during_message":
+        apply_sound_command(SoundCommand(url=cmd.after_dismiss_audio_url, mode="play_now"))
     return {"message": "Message sent to Pi display"}
 
 
@@ -43,7 +51,8 @@ def dismiss_display():
     current = get_active_display()
     audio_url = None
     if current.type == "message" and current.message:
-        audio_url = current.message.after_dismiss_audio_url
+        if current.message.audio_timing == "after_dismiss":
+            audio_url = current.message.after_dismiss_audio_url
     elif current.type == "media" and current.media:
         audio_url = current.media.after_dismiss_audio_url
 

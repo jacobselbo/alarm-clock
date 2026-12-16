@@ -50,6 +50,9 @@ export interface BackgroundPhoto {
   caption?: string | null
   location?: string | null
   message?: string | null
+  crop_x?: number | null
+  crop_y?: number | null
+  fit?: 'cover' | 'contain' | null
 }
 
 export interface MqttStatus {

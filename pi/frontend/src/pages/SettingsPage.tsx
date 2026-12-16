@@ -8,7 +8,6 @@ import {
   Cloud,
   CloudSun,
   EyeOff,
-  Heart,
   Image as ImageIcon,
   Lock,
   MapPin,
@@ -23,7 +22,6 @@ import {
   Square,
   Tag,
   Timer,
-  Trash2,
   Type,
   Volume2,
   Wifi,
@@ -39,7 +37,6 @@ import type {
   MqttStatus,
   PhotoIntervalSeconds,
   PhotoTransition,
-  SavedMessage,
   VolumeLevel,
 } from '../types'
 import './SettingsPage.css'
@@ -166,7 +163,6 @@ interface SettingsPageProps {
   onChangeShowWeatherPill: (enabled: boolean) => void
   onChangeShowNextDatePill: (enabled: boolean) => void
   onChangeNightDimEnabled: (enabled: boolean) => void
-  onReplaySavedMessage: () => void
 }
 
 function getMqttStatusDisplay(mqttStatus: MqttStatus): {
@@ -243,7 +239,6 @@ export const SettingsPage = memo(function SettingsPage({
   onChangeShowWeatherPill,
   onChangeShowNextDatePill,
   onChangeNightDimEnabled,
-  onReplaySavedMessage,
 }: SettingsPageProps) {
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -263,9 +258,6 @@ export const SettingsPage = memo(function SettingsPage({
   const [wifiPassword, setWifiPassword] = useState('')
   const [isPasswordKbOpen, setIsPasswordKbOpen] = useState(false)
   const [systemExpanded, setSystemExpanded] = useState(false)
-  const [savedMessagesOpen, setSavedMessagesOpen] = useState(false)
-  const [savedMessages, setSavedMessages] = useState<SavedMessage[]>([])
-  const [loadingSavedMessages, setLoadingSavedMessages] = useState(false)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -335,45 +327,6 @@ export const SettingsPage = memo(function SettingsPage({
       connectToWifi(selectedSsid, wifiPassword)
     }
     setWifiPassword('')
-  }
-
-  const openSavedMessages = async () => {
-    setSavedMessagesOpen(true)
-    setLoadingSavedMessages(true)
-    try {
-      const res = await fetch('/api/messages/saved')
-      if (res.ok) {
-        const data: SavedMessage[] = await res.json()
-        setSavedMessages(data)
-      }
-    } catch {
-      // Ignore fetch errors
-    } finally {
-      setLoadingSavedMessages(false)
-    }
-  }
-
-  const handleReplayMessage = async (id: string) => {
-    try {
-      const res = await fetch(`/api/messages/saved/${id}/replay`, { method: 'POST' })
-      if (res.ok) {
-        setSavedMessagesOpen(false)
-        onReplaySavedMessage()
-      }
-    } catch {
-      // Ignore replay errors
-    }
-  }
-
-  const handleDeleteSavedMessage = async (id: string) => {
-    try {
-      const res = await fetch(`/api/messages/saved/${id}`, { method: 'DELETE' })
-      if (res.ok) {
-        setSavedMessages((prev) => prev.filter((m) => m.id !== id))
-      }
-    } catch {
-      // Ignore delete errors
-    }
   }
 
   const handleToggleTestSound = () => {
@@ -660,25 +613,6 @@ export const SettingsPage = memo(function SettingsPage({
               onChange={(val) => onChangeNightDimEnabled(val === 'on')}
               ariaLabel="Night Dimming"
             />
-          </div>
-
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Heart size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Saved Messages</span>
-                <p className="setting-subtitle">Replay hearted messages &amp; notes</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="setting-test-btn"
-              onClick={openSavedMessages}
-              disabled={!isBackendConnected}
-            >
-              <Heart size={18} />
-              <span>Open</span>
-            </button>
           </div>
         </section>
 
@@ -991,79 +925,6 @@ export const SettingsPage = memo(function SettingsPage({
         onChange={setWifiPassword}
         onClose={handlePasswordKbDone}
       />
-
-      {savedMessagesOpen && (
-        <div className="overlay-container" role="dialog" aria-modal="true" aria-label="Saved Messages">
-          <div
-            className="page-card pixel-frame"
-            style={{
-              width: '92%',
-              maxWidth: '580px',
-              maxHeight: '80vh',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-              padding: '20px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <h2 className="settings-group-heading" style={{ margin: 0 }}>
-                Saved Messages
-              </h2>
-              <button
-                type="button"
-                className="setting-test-btn"
-                onClick={() => setSavedMessagesOpen(false)}
-              >
-                <span>Close</span>
-              </button>
-            </div>
-
-            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {loadingSavedMessages ? (
-                <p className="setting-subtitle">Loading saved messages...</p>
-              ) : savedMessages.length === 0 ? (
-                <p className="setting-subtitle">No hearted messages yet. Tap Heart on a message to save it!</p>
-              ) : (
-                savedMessages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className="wifi-network-item"
-                    style={{ alignItems: 'center', gap: '12px' }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, marginBottom: '4px' }}>
-                        From {msg.sender || 'Server'}
-                      </div>
-                      <div style={{ opacity: 0.85, wordBreak: 'break-word' }}>
-                        {msg.text || (msg.media_url ? 'Media message' : 'Message')}
-                      </div>
-                    </div>
-                    <div className="setting-sound-controls">
-                      <button
-                        type="button"
-                        className="setting-test-btn"
-                        onClick={() => handleReplayMessage(msg.id)}
-                      >
-                        <Play size={16} />
-                        <span>Replay</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="setting-test-btn playing"
-                        onClick={() => handleDeleteSavedMessage(msg.id)}
-                        aria-label="Delete saved message"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   )
 })

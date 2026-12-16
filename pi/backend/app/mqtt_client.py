@@ -12,7 +12,7 @@ from sqlmodel import Session
 from app.database import engine
 from app.models.command import ActiveDisplayState, MediaCommand, MessageCommand, SoundCommand
 from app.models.setting import AppSetting
-from app.state import apply_sound_command, set_active_display
+from app.state import apply_sound_command, queue_message_command, set_active_display
 
 logger = logging.getLogger("app.mqtt")
 
@@ -51,12 +51,19 @@ def _handle_command_payload(topic: str, payload_bytes: bytes) -> None:
     action = data.get("type")
     if topic.endswith("/message") or action == "message":
         cmd = MessageCommand.model_validate(data)
-        set_active_display(
-            ActiveDisplayState(
-                type="message",
-                message=cmd,
+        if cmd.mode == "after_next_alarm":
+            queue_message_command(cmd)
+        else:
+            set_active_display(
+                ActiveDisplayState(
+                    type="message",
+                    message=cmd,
+                )
             )
-        )
+            if cmd.after_dismiss_audio_url and cmd.audio_timing == "during_message":
+                apply_sound_command(
+                    SoundCommand(url=cmd.after_dismiss_audio_url, mode="play_now")
+                )
     elif topic.endswith("/media") or action == "media":
         cmd = MediaCommand.model_validate(data)
         set_active_display(
@@ -134,6 +141,7 @@ def start_mqtt_client() -> None:
             client_obj.subscribe(command_topic, qos=1)
             client_obj.subscribe(base_command_topic, qos=1)
             logger.info("Connected to AWS MQTT at %s:%s", endpoint, port)
+            publish_pi_status()
         else:
             _mqtt_status = _mqtt_status.model_copy(
                 update={
@@ -188,3 +196,21 @@ def stop_mqtt_client() -> None:
         except Exception:
             pass
         _mqtt_client = None
+
+
+def publish_pi_status() -> None:
+    """Publish a retained Pi status snapshot to `{topic_prefix}/status` for server/."""
+    if _mqtt_client is None or not _mqtt_status.connected:
+        return
+    try:
+        from app.routers.status import get_status
+
+        topic_prefix = os.getenv("AWS_MQTT_TOPIC_PREFIX", "alarm-clock").strip().strip("/")
+        status_payload = get_status()
+        serialized = json.dumps(
+            status_payload,
+            default=lambda o: o.model_dump() if hasattr(o, "model_dump") else str(o),
+        )
+        _mqtt_client.publish(f"{topic_prefix}/status", serialized, qos=1, retain=True)
+    except Exception as exc:
+        logger.debug("Failed to publish Pi status to MQTT: %s", exc)

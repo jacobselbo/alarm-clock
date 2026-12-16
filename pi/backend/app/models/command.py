@@ -9,6 +9,8 @@ class MessageCommand(BaseModel):
     media_url: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
     after_dismiss_audio_url: Optional[str] = None
+    mode: Literal["show_now", "after_next_alarm"] = "show_now"
+    audio_timing: Literal["during_message", "after_dismiss"] = "after_dismiss"
 
     @model_validator(mode="after")
     def check_content_present(self):

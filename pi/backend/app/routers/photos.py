@@ -22,6 +22,9 @@ class BackgroundPhoto(BaseModel):
     caption: Optional[str] = None
     location: Optional[str] = None
     message: Optional[str] = None
+    crop_x: Optional[int] = None
+    crop_y: Optional[int] = None
+    fit: Optional[str] = None
 
 
 DEFAULT_PHOTOS: list[BackgroundPhoto] = [

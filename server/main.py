@@ -88,6 +88,8 @@ class MessagePayload(BaseModel):
     photo_s3_key: Optional[str] = None
     audio_s3_key: Optional[str] = None
     media_type: Literal["image", "gif"] = "image"
+    mode: Literal["show_now", "after_next_alarm"] = "show_now"
+    audio_timing: Literal["during_message", "after_dismiss"] = "after_dismiss"
 
 
 class MediaPayload(BaseModel):
@@ -163,6 +165,47 @@ def _presign_s3_url(s3_key: str, expires_in: int = 86400) -> str:
         raise HTTPException(status_code=500, detail=f"Failed to presign S3 object: {exc}")
 
 
+@app.get("/api/pi/status")
+def get_pi_status():
+    pi_url = os.getenv("PI_URL", "").strip().rstrip("/")
+    if pi_url:
+        try:
+            import urllib.request
+
+            with urllib.request.urlopen(f"{pi_url}/api/status", timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return {"reachable": True, "source": "http", "status": data}
+        except Exception as exc:
+            return {"reachable": False, "source": "http", "error": str(exc)}
+
+    topic = f"{AWS_MQTT_TOPIC_PREFIX}/status"
+    try:
+        resp = _get_iot().get_retained_message(topic=topic)
+        raw_payload = resp.get("payload", b"")
+        if isinstance(raw_payload, (bytes, bytearray)):
+            raw_payload = raw_payload.decode("utf-8")
+        data = json.loads(raw_payload) if raw_payload else None
+        return {
+            "reachable": data is not None,
+            "source": "mqtt_retained",
+            "topic": topic,
+            "last_modified": resp.get("lastModifiedTime"),
+            "status": data,
+        }
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code == "ResourceNotFoundException":
+            return {
+                "reachable": False,
+                "source": "mqtt_retained",
+                "topic": topic,
+                "error": "No status published by Pi yet",
+            }
+        return {"reachable": False, "source": "mqtt_retained", "error": str(exc)}
+    except Exception as exc:
+        return {"reachable": False, "source": "mqtt_retained", "error": str(exc)}
+
+
 @app.post("/api/commands/message")
 def send_message(body: MessagePayload):
     text = (body.text or "").strip() or None
@@ -186,6 +229,8 @@ def send_message(body: MessagePayload):
         "sender": body.sender,
         "media_url": media_url,
         "media_type": media_type,
+        "mode": body.mode,
+        "audio_timing": body.audio_timing,
     }
     if audio_s3_key:
         payload["after_dismiss_audio_url"] = _presign_s3_url(audio_s3_key, expires_in=86400)
@@ -307,8 +352,8 @@ def list_s3_objects(prefix: str = Query(default="")):
 
 
 _STATIC_IMAGE_EXTS = {".heic", ".heif", ".jpg", ".jpeg", ".png", ".webp"}
-_MAX_IMAGE_WIDTH = 1280
-_MAX_IMAGE_HEIGHT = 800
+_MAX_IMAGE_WIDTH = 1920
+_MAX_IMAGE_HEIGHT = 1080
 
 
 def _read_sips_dimensions(path: Path) -> tuple[int, int] | None:
@@ -334,7 +379,7 @@ def _read_sips_dimensions(path: Path) -> tuple[int, int] | None:
 def _optimize_image_for_upload(
     filename: str, data: bytes, content_type: str
 ) -> tuple[str, bytes, str]:
-    """Convert HEIC/HEIF to JPEG and downscale static images to fit within 1280x800."""
+    """Convert HEIC/HEIF to JPEG and downscale static images to fit within 1920x1080."""
     suffix = Path(filename).suffix.lower()
     if suffix not in _STATIC_IMAGE_EXTS:
         return filename, data, content_type
@@ -381,12 +426,21 @@ def _encode_s3_metadata(
     caption: Optional[str] = None,
     location: Optional[str] = None,
     message: Optional[str] = None,
+    crop_x: Optional[int] = None,
+    crop_y: Optional[int] = None,
+    fit: Optional[str] = None,
 ) -> dict[str, str]:
     s3_metadata: dict[str, str] = {}
     for meta_key, meta_val in (("caption", caption), ("location", location), ("message", message)):
         cleaned = (meta_val or "").strip()
         if cleaned:
             s3_metadata[meta_key] = quote(cleaned, safe="")
+    if crop_x is not None:
+        s3_metadata["crop_x"] = str(max(0, min(100, int(crop_x))))
+    if crop_y is not None:
+        s3_metadata["crop_y"] = str(max(0, min(100, int(crop_y))))
+    if fit in ("cover", "contain"):
+        s3_metadata["fit"] = fit
     return s3_metadata
 
 
@@ -410,6 +464,9 @@ def _upload_bytes_to_s3(
     caption: Optional[str] = None,
     location: Optional[str] = None,
     message: Optional[str] = None,
+    crop_x: Optional[int] = None,
+    crop_y: Optional[int] = None,
+    fit: Optional[str] = None,
 ) -> dict:
     if not AWS_S3_BUCKET:
         raise HTTPException(status_code=500, detail="AWS_S3_BUCKET is not configured")
@@ -421,7 +478,11 @@ def _upload_bytes_to_s3(
     clean_name, data, content_type = _optimize_image_for_upload(clean_name, data, content_type)
     key = f"{folder}/{clean_name}"
 
-    s3_metadata = _encode_s3_metadata(caption, location, message) if folder == "background" else {}
+    s3_metadata = (
+        _encode_s3_metadata(caption, location, message, crop_x, crop_y, fit)
+        if folder == "background"
+        else {}
+    )
 
     try:
         put_kwargs = {
@@ -452,6 +513,9 @@ async def upload_to_s3(
     caption: Optional[str] = Form(default=None),
     location: Optional[str] = Form(default=None),
     message: Optional[str] = Form(default=None),
+    crop_x: Optional[int] = Form(default=None),
+    crop_y: Optional[int] = Form(default=None),
+    fit: Optional[Literal["cover", "contain"]] = Form(default=None),
 ):
     filename = _resolve_target_filename(file.filename or "", custom_name)
     if not filename or filename in {".", ".."}:
@@ -467,6 +531,9 @@ async def upload_to_s3(
         caption=caption,
         location=location,
         message=message,
+        crop_x=crop_x,
+        crop_y=crop_y,
+        fit=fit,
     )
 
 
@@ -476,6 +543,9 @@ class S3ObjectUpdatePayload(BaseModel):
     caption: Optional[str] = None
     location: Optional[str] = None
     message: Optional[str] = None
+    crop_x: Optional[int] = None
+    crop_y: Optional[int] = None
+    fit: Optional[Literal["cover", "contain"]] = None
 
 
 @app.patch("/api/s3/objects")
@@ -495,7 +565,14 @@ def update_s3_object(body: S3ObjectUpdatePayload):
     try:
         head = s3.head_object(Bucket=AWS_S3_BUCKET, Key=old_key)
         content_type = head.get("ContentType") or mimetypes.guess_type(target_filename)[0] or "application/octet-stream"
-        s3_metadata = _encode_s3_metadata(body.caption, body.location, body.message)
+        s3_metadata = _encode_s3_metadata(
+            body.caption,
+            body.location,
+            body.message,
+            body.crop_x,
+            body.crop_y,
+            body.fit,
+        )
 
         s3.copy_object(
             Bucket=AWS_S3_BUCKET,

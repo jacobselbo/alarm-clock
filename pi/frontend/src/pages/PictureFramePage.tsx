@@ -140,6 +140,10 @@ export function PictureFramePage({
             src={currentPhoto.url}
             alt={currentPhoto.caption || 'Background photo'}
             className={`picture-frame-img transition-${photoTransition}`}
+            style={{
+              objectFit: currentPhoto.fit === 'contain' ? 'contain' : 'cover',
+              objectPosition: `${currentPhoto.crop_x ?? 50}% ${currentPhoto.crop_y ?? 50}%`,
+            }}
           />
           <div className={`picture-frame-scrim ${hideAllOverlay ? 'idle-hidden' : ''}`} />
         </div>

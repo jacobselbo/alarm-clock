@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { Bug } from 'lucide-react'
+import { Bug, Heart } from 'lucide-react'
 import backAndFramePixelArt from './assets/pixelart_exports/back_and_frame.png'
 import cogAndFramePixelArt from './assets/pixelart_exports/cog_and_frame.png'
 import { ActiveOverlays } from './components/ActiveOverlays'
@@ -7,6 +7,7 @@ import { PixelSnowfall } from './components/PixelSnowfall'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { DebugPage } from './pages/DebugPage'
 import { DEFAULT_REUNION_DATES, PictureFramePage } from './pages/PictureFramePage'
+import { SavedMessagesPage } from './pages/SavedMessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import type {
   ActiveDisplayState,
@@ -36,7 +37,7 @@ import {
 import { getMinutesUntilNextAlarm, getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
 import './App.css'
 
-type PageView = 'home' | 'alarms' | 'settings' | 'debug'
+type PageView = 'home' | 'alarms' | 'settings' | 'saved-messages' | 'debug'
 
 const DEFAULT_MQTT_STATUS: MqttStatus = {
   connected: false,
@@ -801,7 +802,9 @@ export default function App() {
             <button
               type="button"
               className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
-              onClick={() => setActivePage('home')}
+              onClick={() =>
+                setActivePage(activePage === 'saved-messages' ? 'settings' : 'home')
+              }
               aria-label="Back"
               title="Back"
             >
@@ -829,7 +832,20 @@ export default function App() {
         </div>
 
         <div className="nav-actions">
-          {activePage !== 'settings' && activePage !== 'alarms' && (
+          {activePage === 'settings' && (
+            <button
+              type="button"
+              className="touch-btn touch-btn-secondary pixel-frame-sm"
+              onClick={() => setActivePage('saved-messages')}
+              aria-label="Open Saved Messages"
+            >
+              <Heart size={20} />
+              <span>Saved</span>
+            </button>
+          )}
+          {activePage !== 'settings' &&
+            activePage !== 'saved-messages' &&
+            activePage !== 'alarms' && (
             <button
               type="button"
               className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
@@ -948,8 +964,11 @@ export default function App() {
           onChangeShowWeatherPill={setShowWeatherPill}
           onChangeShowNextDatePill={setShowNextDatePill}
           onChangeNightDimEnabled={setNightDimEnabled}
-          onReplaySavedMessage={() => setActivePage('home')}
         />
+      )}
+
+      {activePage === 'saved-messages' && (
+        <SavedMessagesPage onReplaySavedMessage={() => setActivePage('home')} />
       )}
 
       {activePage === 'debug' && (
@@ -975,9 +994,9 @@ export default function App() {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.72)',
-            pointerEvents: 'none',
-            zIndex: 45,
+            background: '#000000',
+            pointerEvents: 'auto',
+            zIndex: 55,
           }}
         />
       )}
