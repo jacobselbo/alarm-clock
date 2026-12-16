@@ -197,6 +197,9 @@ export const SettingsPage = memo(function SettingsPage({
   const [confirmReboot, setConfirmReboot] = useState(false)
   const [isRebooting, setIsRebooting] = useState(false)
   const [rebootFeedback, setRebootFeedback] = useState<string | null>(null)
+  const [confirmShutdown, setConfirmShutdown] = useState(false)
+  const [isShuttingDown, setIsShuttingDown] = useState(false)
+  const [shutdownFeedback, setShutdownFeedback] = useState<string | null>(null)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -274,6 +277,33 @@ export const SettingsPage = memo(function SettingsPage({
     } catch {
       setRebootFeedback('Could not reach backend to reboot')
       setIsRebooting(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!confirmShutdown) return
+    const timer = window.setTimeout(() => setConfirmShutdown(false), 4000)
+    return () => window.clearTimeout(timer)
+  }, [confirmShutdown])
+
+  const handleShutdownPi = async () => {
+    if (!confirmShutdown) {
+      setConfirmShutdown(true)
+      return
+    }
+    setConfirmShutdown(false)
+    setIsShuttingDown(true)
+    setShutdownFeedback('Shutting down Raspberry Pi...')
+    try {
+      const res = await fetch('/api/shutdown', { method: 'POST' })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setShutdownFeedback(data?.detail || 'Failed to shut down Raspberry Pi')
+        setIsShuttingDown(false)
+      }
+    } catch {
+      setShutdownFeedback('Could not reach backend to shut down')
+      setIsShuttingDown(false)
     }
   }
 
@@ -529,6 +559,33 @@ export const SettingsPage = memo(function SettingsPage({
                   : confirmReboot
                     ? 'Confirm Restart'
                     : 'Restart Pi'}
+              </span>
+            </button>
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Power size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Shutdown Pi</span>
+                <p className="setting-subtitle">
+                  {shutdownFeedback || 'Safely power off before unplugging'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`setting-test-btn ${confirmShutdown ? 'playing' : ''}`}
+              onClick={handleShutdownPi}
+              disabled={isShuttingDown || isRebooting || !isBackendConnected}
+            >
+              <Power size={18} />
+              <span>
+                {isShuttingDown
+                  ? 'Shutting down...'
+                  : confirmShutdown
+                    ? 'Confirm Shutdown'
+                    : 'Shutdown Pi'}
               </span>
             </button>
           </div>

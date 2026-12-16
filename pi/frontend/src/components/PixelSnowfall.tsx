@@ -54,13 +54,13 @@ export const SNOWBANK_CONFIG = {
  * between the clock+date (left) and alarm button (right).
  */
 export const SNOWBANK_SPRITES_CONFIG = {
-  count: 8, // Number of sprites placed along the bottom gap
-  minLeftPct: 25, // Left boundary (% of screen width, to the right of clock+date)
-  maxLeftPct: 95, // Right boundary (% of screen width, to the left of alarm button)
-  treeMinHeightPx: 110, // Minimum tree height in screen px
-  treeMaxHeightPx: 170, // Maximum tree height in screen px
-  snowmanMinHeightPx: 72, // Minimum snowman height in screen px
-  snowmanMaxHeightPx: 96, // Maximum snowman height in screen px
+  count: 6, // Number of sprites placed along the bottom gap
+  minLeftPct: 50, // Left boundary (% of screen width, to the right of clock+date)
+  maxLeftPct: 83, // Right boundary (% of screen width, to the left of alarm button)
+  treeMinHeightPx: 84, // Minimum tree height in screen px
+  treeMaxHeightPx: 116, // Maximum tree height in screen px
+  snowmanMinHeightPx: 48, // Minimum snowman height in screen px
+  snowmanMaxHeightPx: 66, // Maximum snowman height in screen px
   snowTuckPx: 8, // How many px the sprite base tucks into the snowbank crest
 } as const
 

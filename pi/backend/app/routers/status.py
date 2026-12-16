@@ -119,3 +119,19 @@ def trigger_reboot():
         raise HTTPException(status_code=500, detail=f"Failed to initiate reboot: {exc}") from exc
 
     return {"status": "rebooting", "message": "Raspberry Pi is rebooting..."}
+
+
+@router.post("/shutdown", status_code=202)
+def trigger_shutdown():
+    """Shut down the Raspberry Pi safely before unplugging."""
+    try:
+        subprocess.Popen(
+            ["sudo", "shutdown", "-h", "now"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to initiate shutdown: {exc}") from exc
+
+    return {"status": "shutting_down", "message": "Raspberry Pi is shutting down..."}
