@@ -116,6 +116,7 @@ function generateRandomSprites(): PlacedSprite[] {
 interface PixelSnowfallProps {
   active?: boolean
   showSnowfall?: boolean
+  showGround?: boolean
 }
 
 interface Flake {
@@ -181,12 +182,18 @@ function createRandomSnowbank(width: number, maxBank: number): Float32Array {
   return heights
 }
 
-export function PixelSnowfall({ active = true, showSnowfall = true }: PixelSnowfallProps) {
+export function PixelSnowfall({
+  active = true,
+  showSnowfall = true,
+  showGround = true,
+}: PixelSnowfallProps) {
   const bankCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const snowCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const spriteRefs = useRef<(HTMLImageElement | null)[]>([])
   const showSnowfallRef = useRef(showSnowfall)
   showSnowfallRef.current = showSnowfall
+  const showGroundRef = useRef(showGround)
+  showGroundRef.current = showGround
   const sprites = useMemo(() => (active ? generateRandomSprites() : []), [active])
 
   useEffect(() => {
@@ -281,6 +288,7 @@ export function PixelSnowfall({ active = true, showSnowfall = true }: PixelSnowf
       // Smoothly morph the pixel snowbank toward its current random target
       for (let x = 0; x < snowHeights.length; x++) {
         snowHeights[x] += (targetHeights[x] - snowHeights[x]) * SNOWBANK_CONFIG.morphSpeed
+        if (!showGroundRef.current) continue
         const h = Math.floor(snowHeights[x])
         if (h <= 0) continue
         const topY = height - h
@@ -301,16 +309,18 @@ export function PixelSnowfall({ active = true, showSnowfall = true }: PixelSnowf
         }
       }
 
-      // Rise and fall each tree/snowman with the snowbank column directly beneath it
-      for (let i = 0; i < sprites.length; i++) {
-        const img = spriteRefs.current[i]
-        if (!img) continue
-        const col = Math.max(
-          0,
-          Math.min(snowHeights.length - 1, Math.round((sprites[i].leftPct / 100) * width))
-        )
-        const bankPx = Math.floor(snowHeights[col]) * SNOWFALL_CONFIG.pixelScale
-        img.style.bottom = `${Math.max(0, bankPx - SNOWBANK_SPRITES_CONFIG.snowTuckPx)}px`
+      if (showGroundRef.current) {
+        // Rise and fall each tree/snowman with the snowbank column directly beneath it
+        for (let i = 0; i < sprites.length; i++) {
+          const img = spriteRefs.current[i]
+          if (!img) continue
+          const col = Math.max(
+            0,
+            Math.min(snowHeights.length - 1, Math.round((sprites[i].leftPct / 100) * width))
+          )
+          const bankPx = Math.floor(snowHeights[col]) * SNOWFALL_CONFIG.pixelScale
+          img.style.bottom = `${Math.max(0, bankPx - SNOWBANK_SPRITES_CONFIG.snowTuckPx)}px`
+        }
       }
     }
 
@@ -325,27 +335,28 @@ export function PixelSnowfall({ active = true, showSnowfall = true }: PixelSnowf
 
   return (
     <>
-      {sprites.map((sprite, idx) => (
-        <img
-          key={idx}
-          ref={(el) => {
-            spriteRefs.current[idx] = el
-          }}
-          src={sprite.src}
-          alt=""
-          aria-hidden="true"
-          style={{
-            position: 'fixed',
-            left: sprite.left,
-            bottom: '8px',
-            height: sprite.height,
-            width: 'auto',
-            pointerEvents: 'none',
-            zIndex: 2,
-            imageRendering: 'pixelated',
-          }}
-        />
-      ))}
+      {showGround &&
+        sprites.map((sprite, idx) => (
+          <img
+            key={idx}
+            ref={(el) => {
+              spriteRefs.current[idx] = el
+            }}
+            src={sprite.src}
+            alt=""
+            aria-hidden="true"
+            style={{
+              position: 'fixed',
+              left: sprite.left,
+              bottom: '8px',
+              height: sprite.height,
+              width: 'auto',
+              pointerEvents: 'none',
+              zIndex: 2,
+              imageRendering: 'pixelated',
+            }}
+          />
+        ))}
       <canvas
         ref={bankCanvasRef}
         aria-hidden="true"

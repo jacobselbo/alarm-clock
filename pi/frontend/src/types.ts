@@ -69,3 +69,21 @@ export interface StatusResponse {
   queued_sound?: SoundCommand | null
   mqtt?: MqttStatus
 }
+
+export type WeatherCondition =
+  | 'sunny'
+  | 'partly-cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'raining'
+  | 'storm'
+  | 'snowing'
+
+export interface WeatherInfo {
+  available: boolean
+  temperature: number | null
+  unit: string
+  condition: WeatherCondition
+  is_day: boolean
+  weather_code: number | null
+}

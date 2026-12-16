@@ -3,6 +3,7 @@ from typing import Generator
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.models.alarm import Alarm
+from app.models.setting import AppSetting  # noqa: F401
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DATABASE_FILE = DATA_DIR / "alarm_clock.db"

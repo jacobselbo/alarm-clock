@@ -134,6 +134,15 @@
   flex: 1.5;
 }
 
+.vkb-key-mode {
+  flex: 0 0 84px;
+  font-size: 0.72rem;
+}
+
+.vkb-key-spacer {
+  flex: 0 0 84px;
+}
+
 .vkb-key-space {
   flex: 1;
   max-width: 380px;

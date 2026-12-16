@@ -20,6 +20,7 @@ import type {
   SoundCommand,
   StatusResponse,
   VolumeLevel,
+  WeatherInfo,
 } from './types'
 import {
   ALARM_SOUNDS,
@@ -120,6 +121,7 @@ export default function App() {
   const [isBackendConnected, setIsBackendConnected] = useState(false)
   const [mqttStatus, setMqttStatus] = useState<MqttStatus>(DEFAULT_MQTT_STATUS)
   const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [weather, setWeather] = useState<WeatherInfo | null>(null)
 
   const [activePage, setActivePage] = useState<PageView>('home')
   const [isIdle, setIsIdle] = useState(false)
@@ -151,6 +153,7 @@ export default function App() {
   const otherSoundVolumeRef = useRef(otherSoundVolume)
   const lastPlayedSoundIdRef = useRef<string | null>(null)
   const initialVersionRef = useRef<string | null>(null)
+  const settingsHydratedRef = useRef(false)
 
   useEffect(() => {
     try {
@@ -234,6 +237,145 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [otherSoundVolume])
+
+  // Hydrate settings from SQLite on mount
+  useEffect(() => {
+    const loadPersistedSettings = async () => {
+      try {
+        const res = await fetch('/api/settings')
+        if (!res.ok) return
+        const saved = (await res.json()) as Record<string, unknown>
+        if (Object.keys(saved).length === 0) {
+          await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              is24Hour,
+              debugMode,
+              christmasMode,
+              photoTransition,
+              photoIntervalSeconds,
+              idleTimeoutSeconds,
+              idleBehavior,
+              alarmSound,
+              alarmVolume,
+              otherSoundVolume,
+            }),
+          }).catch(() => {})
+        } else {
+          if (typeof saved.is24Hour === 'boolean') setIs24Hour(saved.is24Hour)
+          if (typeof saved.debugMode === 'boolean') setDebugMode(saved.debugMode)
+          if (typeof saved.christmasMode === 'boolean') setChristmasMode(saved.christmasMode)
+          if (
+            saved.photoTransition === 'fade' ||
+            saved.photoTransition === 'slide' ||
+            saved.photoTransition === 'zoom' ||
+            saved.photoTransition === 'none'
+          ) {
+            setPhotoTransition(saved.photoTransition)
+          }
+          if (
+            saved.photoIntervalSeconds === 30 ||
+            saved.photoIntervalSeconds === 60 ||
+            saved.photoIntervalSeconds === 120 ||
+            saved.photoIntervalSeconds === 300
+          ) {
+            setPhotoIntervalSeconds(saved.photoIntervalSeconds)
+          }
+          if (
+            saved.idleTimeoutSeconds === 0 ||
+            saved.idleTimeoutSeconds === 15 ||
+            saved.idleTimeoutSeconds === 30 ||
+            saved.idleTimeoutSeconds === 60 ||
+            saved.idleTimeoutSeconds === 120
+          ) {
+            setIdleTimeoutSeconds(saved.idleTimeoutSeconds)
+          }
+          if (saved.idleBehavior === 'photo-only' || saved.idleBehavior === 'clock-date') {
+            setIdleBehavior(saved.idleBehavior)
+          }
+          if (
+            typeof saved.alarmSound === 'string' &&
+            (saved.alarmSound === RANDOM_ALARM_SOUND || saved.alarmSound in ALARM_SOUNDS)
+          ) {
+            setAlarmSound(saved.alarmSound)
+          }
+          if (
+            saved.alarmVolume === 0.25 ||
+            saved.alarmVolume === 0.5 ||
+            saved.alarmVolume === 0.75 ||
+            saved.alarmVolume === 1
+          ) {
+            setAlarmVolume(saved.alarmVolume)
+          }
+          if (
+            saved.otherSoundVolume === 0.25 ||
+            saved.otherSoundVolume === 0.5 ||
+            saved.otherSoundVolume === 0.75 ||
+            saved.otherSoundVolume === 1
+          ) {
+            setOtherSoundVolume(saved.otherSoundVolume)
+          }
+        }
+      } catch {
+        // Ignore network errors; localStorage remains active
+      } finally {
+        settingsHydratedRef.current = true
+      }
+    }
+    loadPersistedSettings()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Persist settings changes to SQLite
+  useEffect(() => {
+    if (!settingsHydratedRef.current) return
+    fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        is24Hour,
+        debugMode,
+        christmasMode,
+        photoTransition,
+        photoIntervalSeconds,
+        idleTimeoutSeconds,
+        idleBehavior,
+        alarmSound,
+        alarmVolume,
+        otherSoundVolume,
+      }),
+    }).catch(() => {})
+  }, [
+    is24Hour,
+    debugMode,
+    christmasMode,
+    photoTransition,
+    photoIntervalSeconds,
+    idleTimeoutSeconds,
+    idleBehavior,
+    alarmSound,
+    alarmVolume,
+    otherSoundVolume,
+  ])
+
+  // Fetch weather periodically
+  useEffect(() => {
+    const fetchWeather = async () => {
+      try {
+        const res = await fetch('/api/weather')
+        if (res.ok) {
+          const data: WeatherInfo = await res.json()
+          setWeather(data)
+        }
+      } catch {
+        // Ignore weather fetch failures
+      }
+    }
+    fetchWeather()
+    const weatherInterval = setInterval(fetchWeather, 15 * 60 * 1000)
+    return () => clearInterval(weatherInterval)
+  }, [])
 
   const triggerRemoteSound = (sound: SoundCommand) => {
     const soundId = sound.id || sound.url
@@ -602,11 +744,16 @@ export default function App() {
           dateString={dateString}
           is24Hour={is24Hour}
           nextAlarm={nextAlarm}
+          weather={weather}
           onOpenAlarms={() => setActivePage('alarms')}
         />
         <PixelSnowfall
-          active={christmasMode && activePage === 'home'}
-          showSnowfall={!hideHomeChrome}
+          active={
+            christmasMode &&
+            activePage === 'home' &&
+            !(hideHomeChrome && idleBehavior === 'photo-only')
+          }
+          showGround={!hideHomeChrome}
         />
       </div>
 

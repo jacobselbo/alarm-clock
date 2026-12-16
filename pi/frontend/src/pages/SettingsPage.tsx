@@ -1,10 +1,13 @@
 import { memo, useEffect, useState } from 'react'
 import {
   Bug,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cloud,
   EyeOff,
   Image as ImageIcon,
+  Lock,
   Monitor,
   Play,
   Power,
@@ -15,10 +18,12 @@ import {
   Tag,
   Timer,
   Volume2,
+  Wifi,
 } from 'lucide-react'
 import { DropdownSelect } from '../components/DropdownSelect'
 import { PageHeader } from '../components/PageHeader'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
+import { VirtualKeyboard } from '../components/VirtualKeyboard'
 import { ALARM_SOUND_OPTIONS, playAlarmAudio, stopAlarmAudio } from '../utils/audio'
 import type {
   IdleBehavior,
@@ -100,6 +105,20 @@ function VolumeMeterControl({
       })}
     </div>
   )
+}
+
+interface WifiNetwork {
+  ssid: string
+  signal: number
+  secured: boolean
+  active: boolean
+}
+
+interface WifiStatusResponse {
+  available: boolean
+  connected_ssid: string | null
+  ip_address: string | null
+  networks: WifiNetwork[]
 }
 
 interface SettingsPageProps {
@@ -200,6 +219,15 @@ export const SettingsPage = memo(function SettingsPage({
   const [confirmShutdown, setConfirmShutdown] = useState(false)
   const [isShuttingDown, setIsShuttingDown] = useState(false)
   const [shutdownFeedback, setShutdownFeedback] = useState<string | null>(null)
+  const [wifiStatus, setWifiStatus] = useState<WifiStatusResponse | null>(null)
+  const [wifiPanelOpen, setWifiPanelOpen] = useState(false)
+  const [isScanningWifi, setIsScanningWifi] = useState(false)
+  const [isConnectingWifi, setIsConnectingWifi] = useState(false)
+  const [wifiFeedback, setWifiFeedback] = useState<string | null>(null)
+  const [selectedSsid, setSelectedSsid] = useState<string | null>(null)
+  const [wifiPassword, setWifiPassword] = useState('')
+  const [isPasswordKbOpen, setIsPasswordKbOpen] = useState(false)
+  const [systemExpanded, setSystemExpanded] = useState(false)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -207,6 +235,69 @@ export const SettingsPage = memo(function SettingsPage({
       stopAlarmAudio()
     }
   }, [])
+
+  const fetchWifi = async (rescan = false) => {
+    if (rescan) setIsScanningWifi(true)
+    try {
+      const res = await fetch(`/api/wifi${rescan ? '?rescan=true' : ''}`)
+      if (res.ok) {
+        const data: WifiStatusResponse = await res.json()
+        setWifiStatus(data)
+      }
+    } catch {
+      // Ignore network errors
+    } finally {
+      if (rescan) setIsScanningWifi(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isBackendConnected) {
+      fetchWifi(false)
+    }
+  }, [isBackendConnected])
+
+  const connectToWifi = async (ssid: string, password?: string) => {
+    setIsConnectingWifi(true)
+    setWifiFeedback(`Connecting to ${ssid}...`)
+    try {
+      const res = await fetch('/api/wifi/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ssid, password }),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        setWifiFeedback(`Connected to ${ssid}`)
+        await fetchWifi(false)
+      } else {
+        setWifiFeedback(data?.detail || `Failed to connect to ${ssid}`)
+      }
+    } catch {
+      setWifiFeedback('Could not reach backend to change Wi-Fi')
+    } finally {
+      setIsConnectingWifi(false)
+    }
+  }
+
+  const handleSelectWifiNetwork = (network: WifiNetwork) => {
+    if (isConnectingWifi) return
+    if (!network.secured) {
+      connectToWifi(network.ssid)
+      return
+    }
+    setSelectedSsid(network.ssid)
+    setWifiPassword('')
+    setIsPasswordKbOpen(true)
+  }
+
+  const handlePasswordKbDone = () => {
+    setIsPasswordKbOpen(false)
+    if (selectedSsid && wifiPassword.length > 0) {
+      connectToWifi(selectedSsid, wifiPassword)
+    }
+    setWifiPassword('')
+  }
 
   const handleToggleTestSound = () => {
     if (isTestingSound) {
@@ -395,7 +486,7 @@ export const SettingsPage = memo(function SettingsPage({
               <Volume2 size={28} className="setting-icon" />
               <div>
                 <span className="setting-title">Other Sound Volume</span>
-                <p className="setting-subtitle">Volume level for remote &amp; queued sounds</p>
+                <p className="setting-subtitle">Volume level for sounds that are not alarms</p>
               </div>
             </div>
             <VolumeMeterControl
@@ -480,133 +571,230 @@ export const SettingsPage = memo(function SettingsPage({
         </section>
 
         <section className="page-card pixel-frame settings-group-card">
-          <h2 className="settings-group-heading">System &amp; Connections</h2>
+          <button
+            type="button"
+            className="settings-group-toggle"
+            aria-expanded={systemExpanded}
+            onClick={() => setSystemExpanded((prev) => !prev)}
+          >
+            <h2 className="settings-group-heading">System &amp; Connections</h2>
+            {systemExpanded ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
+          </button>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Server size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Pi Backend</span>
-                <p className="setting-subtitle">Local FastAPI alarm &amp; display service</p>
-              </div>
-            </div>
-            <div className="status-pill">
-              <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
-              <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
-            </div>
-          </div>
+          {systemExpanded && (
+            <>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Cloud size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">AWS MQTT</span>
-                <p className="setting-subtitle">{mqttDisplay.detail}</p>
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Server size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">Pi Backend</span>
+                    <p className="setting-subtitle">Local FastAPI alarm &amp; display service</p>
+                  </div>
+                </div>
+                <div className="status-pill">
+                  <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
+                  <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
+                </div>
               </div>
-            </div>
-            <div className="status-pill">
-              <span className={`status-dot ${mqttDisplay.dotClass}`} />
-              <span>{mqttDisplay.label}</span>
-            </div>
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Tag size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">App Version</span>
-                <p className="setting-subtitle">
-                  {updateFeedback || 'Installed release version'}
-                </p>
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Cloud size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">AWS MQTT</span>
+                    <p className="setting-subtitle">{mqttDisplay.detail}</p>
+                  </div>
+                </div>
+                <div className="status-pill">
+                  <span className={`status-dot ${mqttDisplay.dotClass}`} />
+                  <span>{mqttDisplay.label}</span>
+                </div>
               </div>
-            </div>
-            <div className="setting-sound-controls">
-              <div className="status-pill">
-                <span>{appVersion ?? 'Unknown'}</span>
-              </div>
-              <button
-                type="button"
-                className="setting-test-btn"
-                onClick={handleCheckUpdate}
-                disabled={isUpdating || !isBackendConnected}
-              >
-                <RefreshCw size={18} />
-                <span>{isUpdating ? 'Checking...' : 'Check Update'}</span>
-              </button>
-            </div>
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Power size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Restart Pi</span>
-                <p className="setting-subtitle">
-                  {rebootFeedback || 'Reboot the Raspberry Pi'}
-                </p>
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Wifi size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">Wi-Fi</span>
+                    <p className="setting-subtitle">
+                      {wifiFeedback ||
+                        (wifiStatus?.connected_ssid
+                          ? `${wifiStatus.connected_ssid}${wifiStatus.ip_address ? ` • ${wifiStatus.ip_address}` : ''}`
+                          : wifiStatus?.available === false
+                            ? 'Wi-Fi switching available on Raspberry Pi'
+                            : 'Not connected')}
+                    </p>
+                  </div>
+                </div>
+                <div className="setting-sound-controls">
+                  <button
+                    type="button"
+                    className="setting-test-btn"
+                    onClick={() => {
+                      const next = !wifiPanelOpen
+                      setWifiPanelOpen(next)
+                      if (next) fetchWifi(true)
+                    }}
+                    disabled={!isBackendConnected}
+                  >
+                    <Wifi size={18} />
+                    <span>{wifiPanelOpen ? 'Hide' : 'Change Wi-Fi'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              className={`setting-test-btn ${confirmReboot ? 'playing' : ''}`}
-              onClick={handleRebootPi}
-              disabled={isRebooting || !isBackendConnected}
-            >
-              <Power size={18} />
-              <span>
-                {isRebooting
-                  ? 'Rebooting...'
-                  : confirmReboot
-                    ? 'Confirm Restart'
-                    : 'Restart Pi'}
-              </span>
-            </button>
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Power size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Shutdown Pi</span>
-                <p className="setting-subtitle">
-                  {shutdownFeedback || 'Safely power off before unplugging'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className={`setting-test-btn ${confirmShutdown ? 'playing' : ''}`}
-              onClick={handleShutdownPi}
-              disabled={isShuttingDown || isRebooting || !isBackendConnected}
-            >
-              <Power size={18} />
-              <span>
-                {isShuttingDown
-                  ? 'Shutting down...'
-                  : confirmShutdown
-                    ? 'Confirm Shutdown'
-                    : 'Shutdown Pi'}
-              </span>
-            </button>
-          </div>
+              {wifiPanelOpen && (
+                <div className="wifi-panel">
+                  <div className="wifi-panel-header">
+                    <span className="setting-subtitle">
+                      {wifiStatus?.available
+                        ? 'Tap a network to connect'
+                        : 'nmcli not detected (run on Raspberry Pi)'}
+                    </span>
+                    <button
+                      type="button"
+                      className="setting-test-btn"
+                      onClick={() => fetchWifi(true)}
+                      disabled={isScanningWifi || isConnectingWifi}
+                    >
+                      <RefreshCw size={16} />
+                      <span>{isScanningWifi ? 'Scanning...' : 'Scan'}</span>
+                    </button>
+                  </div>
+                  {wifiStatus?.available && wifiStatus.networks.length > 0 && (
+                    <div className="wifi-network-list">
+                      {wifiStatus.networks.map((net) => (
+                        <button
+                          key={net.ssid}
+                          type="button"
+                          className={`wifi-network-item ${net.active ? 'active' : ''}`}
+                          onClick={() => handleSelectWifiNetwork(net)}
+                          disabled={isConnectingWifi}
+                        >
+                          <span className="wifi-network-name">
+                            {net.ssid}
+                            {net.active ? ' (Connected)' : ''}
+                          </span>
+                          <span className="wifi-network-meta">
+                            {net.secured && <Lock size={14} />}
+                            <span>{net.signal}%</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Bug size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Debug Mode</span>
-                <p className="setting-subtitle">Show Debug area button on the main page</p>
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Tag size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">App Version</span>
+                    <p className="setting-subtitle">
+                      {updateFeedback || 'Installed release version'}
+                    </p>
+                  </div>
+                </div>
+                <div className="setting-sound-controls">
+                  <div className="status-pill">
+                    <span>{appVersion ?? 'Unknown'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="setting-test-btn"
+                    onClick={handleCheckUpdate}
+                    disabled={isUpdating || !isBackendConnected}
+                  >
+                    <RefreshCw size={18} />
+                    <span>{isUpdating ? 'Checking...' : 'Check Update'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={debugMode ? 'on' : 'off'}
-              onChange={(val) => onChangeDebugMode(val === 'on')}
-              ariaLabel="Debug Mode"
-            />
-          </div>
+
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Power size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">Restart Pi</span>
+                    <p className="setting-subtitle">
+                      {rebootFeedback || 'Reboot the Raspberry Pi'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`setting-test-btn ${confirmReboot ? 'playing' : ''}`}
+                  onClick={handleRebootPi}
+                  disabled={isRebooting || !isBackendConnected}
+                >
+                  <Power size={18} />
+                  <span>
+                    {isRebooting
+                      ? 'Rebooting...'
+                      : confirmReboot
+                        ? 'Confirm Restart'
+                        : 'Restart Pi'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Power size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">Shutdown Pi</span>
+                    <p className="setting-subtitle">
+                      {shutdownFeedback || 'Safely power off before unplugging'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`setting-test-btn ${confirmShutdown ? 'playing' : ''}`}
+                  onClick={handleShutdownPi}
+                  disabled={isShuttingDown || isRebooting || !isBackendConnected}
+                >
+                  <Power size={18} />
+                  <span>
+                    {isShuttingDown
+                      ? 'Shutting down...'
+                      : confirmShutdown
+                        ? 'Confirm Shutdown'
+                        : 'Shutdown Pi'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="setting-row-inline">
+                <div className="setting-label-group">
+                  <Bug size={28} className="setting-icon" />
+                  <div>
+                    <span className="setting-title">Debug Mode</span>
+                    <p className="setting-subtitle">Show Debug area button on the main page</p>
+                  </div>
+                </div>
+                <SegmentedControl
+                  options={DEBUG_MODE_OPTIONS}
+                  value={debugMode ? 'on' : 'off'}
+                  onChange={(val) => onChangeDebugMode(val === 'on')}
+                  ariaLabel="Debug Mode"
+                />
+              </div>
+            </>
+          )}
         </section>
       </div>
+
+      <VirtualKeyboard
+        isOpen={isPasswordKbOpen}
+        value={wifiPassword}
+        label={selectedSsid ? `Password for ${selectedSsid}` : 'Wi-Fi Password'}
+        maxLength={63}
+        onChange={setWifiPassword}
+        onClose={handlePasswordKbDone}
+      />
     </main>
   )
 })

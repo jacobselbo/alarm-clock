@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
+import {
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  Moon,
+  Sun,
+} from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import alarmAndFramePixelArt from '../assets/pixelart_exports/alarm_and_frame.png'
-import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition } from '../types'
+import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition, WeatherInfo } from '../types'
 import { formatAlarmTime } from '../utils/time'
 import './PictureFramePage.css'
 
@@ -17,7 +27,28 @@ interface PictureFramePageProps {
   dateString: string
   is24Hour: boolean
   nextAlarm: Alarm | null
+  weather: WeatherInfo | null
   onOpenAlarms: () => void
+}
+
+function WeatherIcon({ weather }: { weather: WeatherInfo }) {
+  switch (weather.condition) {
+    case 'sunny':
+      return weather.is_day ? <Sun size={16} /> : <Moon size={16} />
+    case 'partly-cloudy':
+      return <CloudSun size={16} />
+    case 'fog':
+      return <CloudFog size={16} />
+    case 'raining':
+      return <CloudRain size={16} />
+    case 'storm':
+      return <CloudLightning size={16} />
+    case 'snowing':
+      return <CloudSnow size={16} />
+    case 'cloudy':
+    default:
+      return <Cloud size={16} />
+  }
 }
 
 export function PictureFramePage({
@@ -32,6 +63,7 @@ export function PictureFramePage({
   dateString,
   is24Hour,
   nextAlarm,
+  weather,
   onOpenAlarms,
 }: PictureFramePageProps) {
   const [photoIndex, setPhotoIndex] = useState(0)
@@ -78,6 +110,13 @@ export function PictureFramePage({
         )}
         {currentPhoto?.message && (
           <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.message}</span>
+        )}
+        {weather?.available && weather.temperature !== null && (
+          <span className="picture-frame-alarm pixel-frame-sm">
+            <WeatherIcon weather={weather} />
+            {weather.temperature}
+            {weather.unit}
+          </span>
         )}
         {nextAlarm && (
           <span className="picture-frame-alarm pixel-frame-sm">
