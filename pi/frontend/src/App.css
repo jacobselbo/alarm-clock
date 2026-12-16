@@ -69,9 +69,10 @@
   border-color: transparent;
   border-image-source: url('./assets/pixelart_exports/frame.png');
   border-image-slice: 16 fill;
-  border-image-repeat: round;
+  border-image-repeat: repeat;
   border-radius: 0;
-  background: transparent;
+  background-color: #ebc59f;
+  background-clip: padding-box;
   color: var(--text-ink);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -125,9 +126,15 @@
   background: transparent;
 }
 
-.touch-btn-pixel-frame:hover {
+.touch-btn-pixel-frame:hover,
+.touch-btn-pixel-frame:active {
   background: transparent;
   filter: brightness(1.1);
+}
+
+.touch-btn-pixel-frame:active,
+.touch-btn.pixel-frame-sm:active {
+  transform: translateY(2px);
 }
 
 .pixel-art-icon-btn {
