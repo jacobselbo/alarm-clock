@@ -10,6 +10,7 @@ import {
   Power,
   RefreshCw,
   Server,
+  Snowflake,
   Square,
   Tag,
   Timer,
@@ -111,6 +112,7 @@ interface SettingsPageProps {
   idleTimeoutSeconds: IdleTimeoutSeconds
   idleBehavior: IdleBehavior
   debugMode: boolean
+  christmasMode: boolean
   isBackendConnected: boolean
   mqttStatus: MqttStatus
   appVersion: string | null
@@ -123,6 +125,7 @@ interface SettingsPageProps {
   onChangeIdleTimeoutSeconds: (seconds: IdleTimeoutSeconds) => void
   onChangeIdleBehavior: (behavior: IdleBehavior) => void
   onChangeDebugMode: (enabled: boolean) => void
+  onChangeChristmasMode: (enabled: boolean) => void
 }
 
 function getMqttStatusDisplay(mqttStatus: MqttStatus): {
@@ -173,6 +176,7 @@ export const SettingsPage = memo(function SettingsPage({
   idleTimeoutSeconds,
   idleBehavior,
   debugMode,
+  christmasMode,
   isBackendConnected,
   mqttStatus,
   appVersion,
@@ -185,6 +189,7 @@ export const SettingsPage = memo(function SettingsPage({
   onChangeIdleTimeoutSeconds,
   onChangeIdleBehavior,
   onChangeDebugMode,
+  onChangeChristmasMode,
 }: SettingsPageProps) {
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -295,6 +300,22 @@ export const SettingsPage = memo(function SettingsPage({
               value={is24Hour ? '24h' : '12h'}
               onChange={(val) => onChange24Hour(val === '24h')}
               ariaLabel="Clock Format"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Snowflake size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Christmas</span>
+                <p className="setting-subtitle">Pixel snowfall and snow buildup on the clock</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={christmasMode ? 'on' : 'off'}
+              onChange={(val) => onChangeChristmasMode(val === 'on')}
+              ariaLabel="Christmas Mode"
             />
           </div>
 

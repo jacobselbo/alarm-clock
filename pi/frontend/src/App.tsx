@@ -3,6 +3,7 @@ import { Bug } from 'lucide-react'
 import backAndFramePixelArt from './assets/pixelart_exports/back_and_frame.png'
 import cogAndFramePixelArt from './assets/pixelart_exports/cog_and_frame.png'
 import { ActiveOverlays } from './components/ActiveOverlays'
+import { PixelSnowfall } from './components/PixelSnowfall'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { DebugPage } from './pages/DebugPage'
 import { PictureFramePage } from './pages/PictureFramePage'
@@ -126,6 +127,9 @@ export default function App() {
   // Persisted settings
   const [is24Hour, setIs24Hour] = useState(() => readStoredBoolean('alarmClock.is24Hour', false))
   const [debugMode, setDebugMode] = useState(() => readStoredBoolean('alarmClock.debugMode', false))
+  const [christmasMode, setChristmasMode] = useState(() =>
+    readStoredBoolean('alarmClock.christmasMode', false)
+  )
   const [photoTransition, setPhotoTransition] = useState<PhotoTransition>(() =>
     readStoredPhotoTransition()
   )
@@ -163,6 +167,14 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [debugMode])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.christmasMode', String(christmasMode))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [christmasMode])
 
   useEffect(() => {
     try {
@@ -592,6 +604,7 @@ export default function App() {
           nextAlarm={nextAlarm}
           onOpenAlarms={() => setActivePage('alarms')}
         />
+        <PixelSnowfall active={christmasMode && activePage === 'home'} />
       </div>
 
       {activePage === 'alarms' && (
@@ -618,6 +631,7 @@ export default function App() {
           idleTimeoutSeconds={idleTimeoutSeconds}
           idleBehavior={idleBehavior}
           debugMode={debugMode}
+          christmasMode={christmasMode}
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
           appVersion={appVersion}
@@ -630,6 +644,7 @@ export default function App() {
           onChangeIdleTimeoutSeconds={setIdleTimeoutSeconds}
           onChangeIdleBehavior={setIdleBehavior}
           onChangeDebugMode={setDebugMode}
+          onChangeChristmasMode={setChristmasMode}
         />
       )}
 
