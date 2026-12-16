@@ -593,6 +593,13 @@ export default function App() {
     })
   }
 
+  const navigateWithPress = (target: PageView) => {
+    // Let Chromium paint the button's :active press animation before mounting the next page
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => setActivePage(target), 65)
+    })
+  }
+
   const startTimer = async (minutes: number) => {
     try {
       const res = await fetch('/api/timers', {
@@ -803,7 +810,7 @@ export default function App() {
               type="button"
               className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
               onClick={() =>
-                setActivePage(activePage === 'saved-messages' ? 'settings' : 'home')
+                navigateWithPress(activePage === 'saved-messages' ? 'settings' : 'home')
               }
               aria-label="Back"
               title="Back"
@@ -821,7 +828,7 @@ export default function App() {
               <button
                 type="button"
                 className="touch-btn touch-btn-secondary pixel-frame-sm"
-                onClick={() => setActivePage('debug')}
+                onClick={() => navigateWithPress('debug')}
                 aria-label="Open Debug Area"
               >
                 <Bug size={24} />
@@ -836,7 +843,7 @@ export default function App() {
             <button
               type="button"
               className="touch-btn touch-btn-secondary pixel-frame-sm"
-              onClick={() => setActivePage('saved-messages')}
+              onClick={() => navigateWithPress('saved-messages')}
               aria-label="Open Saved Messages"
             >
               <Heart size={20} />
@@ -849,7 +856,7 @@ export default function App() {
             <button
               type="button"
               className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
-              onClick={() => setActivePage('settings')}
+              onClick={() => navigateWithPress('settings')}
               aria-label="Open Settings"
               title="Settings"
             >
@@ -898,7 +905,7 @@ export default function App() {
           showPhotoMessage={showPhotoMessage}
           showWeatherPill={showWeatherPill}
           showNextDatePill={showNextDatePill}
-          onOpenAlarms={() => setActivePage('alarms')}
+          onOpenAlarms={() => navigateWithPress('alarms')}
         />
         <PixelSnowfall
           active={

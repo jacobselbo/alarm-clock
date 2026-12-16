@@ -49,7 +49,7 @@
   font-weight: 600;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: transform 0.12s ease, background-color 0.2s ease, filter 0.2s ease;
+  transition: transform 0.05s ease, background-color 0.15s ease, filter 0.15s ease;
   touch-action: manipulation;
 }
 
