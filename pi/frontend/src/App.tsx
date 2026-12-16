@@ -240,7 +240,7 @@ export default function App() {
     if (lastPlayedSoundIdRef.current === soundId) return
     lastPlayedSoundIdRef.current = soundId
     playRemoteSound(sound.url, { volume: otherSoundVolumeRef.current })
-    fetch('/api/commands/sound/clear', { method: 'POST' }).catch(() => {})
+    fetch('/api/commands/sound/clear', { method: 'POST' }).catch(() => { })
   }
 
   // Local live clock ticker
@@ -604,7 +604,10 @@ export default function App() {
           nextAlarm={nextAlarm}
           onOpenAlarms={() => setActivePage('alarms')}
         />
-        <PixelSnowfall active={christmasMode && activePage === 'home'} />
+        <PixelSnowfall
+          active={christmasMode && activePage === 'home'}
+          showSnowfall={!hideHomeChrome}
+        />
       </div>
 
       {activePage === 'alarms' && (

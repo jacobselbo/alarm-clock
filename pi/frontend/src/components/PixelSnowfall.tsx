@@ -1,5 +1,8 @@
-import { useEffect, useRef } from 'react'
-import snowbankPixelArt from '../assets/pixelart_exports/snowbank.png'
+import { useEffect, useMemo, useRef } from 'react'
+import snowman1PixelArt from '../assets/pixelart_exports/snowman1.png'
+import snowman2PixelArt from '../assets/pixelart_exports/snowman2.png'
+import treePixelArt from '../assets/pixelart_exports/tree.png'
+import tree2PixelArt from '../assets/pixelart_exports/tree2.png'
 
 /**
  * Tune all falling-snow parameters here (values are in low-res pixel-grid units
@@ -23,10 +26,10 @@ export const SNOWFALL_CONFIG = {
  * Tune all dynamic snowbank parameters here.
  */
 export const SNOWBANK_CONFIG = {
-  endRatio: 0.57, // Horizontal fraction of screen width covered (0.57 stops at static snowbank.png)
-  taperColumns: 6, // Columns at the right edge that taper down into static snowbank.png
+  endRatio: 1, // Horizontal fraction of screen width covered (1 = full width)
+  taperColumns: 0, // Columns at the right edge that taper down (0 = no taper)
   minHeight: 5, // Minimum max-bank height (in pixel-grid units)
-  maxHeightCap: 19, // Hard cap for bank height (in pixel-grid units)
+  maxHeightCap: 14, // Hard cap for bank height (in pixel-grid units)
   heightRatio: 0.08, // Max bank height as a fraction of screen height
   floorHeight: 1.5, // Lowest allowed point on the bank
   baseLevelMin: 2, // Minimum baseline height for random wave
@@ -38,7 +41,7 @@ export const SNOWBANK_CONFIG = {
   detailAmp: 0.4, // High-frequency ripple amplitude
   refreshMs: 30_000, // How often (ms) a new random snowbank target is chosen
   morphSpeed: 0.002, // Per-frame easing toward target (lower = slower morph)
-  topBandPx: 2, // Thickness of top highlight band (in pixel-grid units)
+  topBandPx: 1, // Thickness of top highlight band (in pixel-grid units)
   colors: {
     top: '#ffffff',
     middle: '#f2f2f2',
@@ -46,8 +49,73 @@ export const SNOWBANK_CONFIG = {
   },
 } as const
 
+/**
+ * Tune random trees & snowmen placed along the bottom snowbank
+ * between the clock+date (left) and alarm button (right).
+ */
+export const SNOWBANK_SPRITES_CONFIG = {
+  count: 8, // Number of sprites placed along the bottom gap
+  minLeftPct: 25, // Left boundary (% of screen width, to the right of clock+date)
+  maxLeftPct: 95, // Right boundary (% of screen width, to the left of alarm button)
+  treeMinHeightPx: 110, // Minimum tree height in screen px
+  treeMaxHeightPx: 170, // Maximum tree height in screen px
+  snowmanMinHeightPx: 72, // Minimum snowman height in screen px
+  snowmanMaxHeightPx: 96, // Maximum snowman height in screen px
+  snowTuckPx: 8, // How many px the sprite base tucks into the snowbank crest
+} as const
+
+// Weighted toward trees so trees appear more frequently than snowmen
+const SPRITE_POOL = [
+  { src: treePixelArt, kind: 'tree' },
+  { src: treePixelArt, kind: 'tree' },
+  { src: tree2PixelArt, kind: 'tree' },
+  { src: tree2PixelArt, kind: 'tree' },
+  { src: snowman1PixelArt, kind: 'snowman' },
+  { src: snowman2PixelArt, kind: 'snowman' },
+] as const
+
+interface PlacedSprite {
+  src: string
+  leftPct: number
+  left: string
+  height: string
+}
+
+function generateRandomSprites(): PlacedSprite[] {
+  const {
+    count,
+    minLeftPct,
+    maxLeftPct,
+    treeMinHeightPx,
+    treeMaxHeightPx,
+    snowmanMinHeightPx,
+    snowmanMaxHeightPx,
+  } = SNOWBANK_SPRITES_CONFIG
+  if (count <= 0) return []
+
+  const span = maxLeftPct - minLeftPct
+  const slotWidth = span / count
+
+  return Array.from({ length: count }, (_, idx) => {
+    const slotStart = minLeftPct + idx * slotWidth
+    const jitter = slotWidth * (0.1 + Math.random() * 0.6)
+    const leftPct = Math.min(maxLeftPct, Math.max(minLeftPct, slotStart + jitter))
+    const picked = SPRITE_POOL[Math.floor(Math.random() * SPRITE_POOL.length)]
+    const minH = picked.kind === 'tree' ? treeMinHeightPx : snowmanMinHeightPx
+    const maxH = picked.kind === 'tree' ? treeMaxHeightPx : snowmanMaxHeightPx
+    const heightPx = Math.round(minH + Math.random() * (maxH - minH))
+    return {
+      src: picked.src,
+      leftPct,
+      left: `${leftPct.toFixed(1)}%`,
+      height: `${heightPx}px`,
+    }
+  })
+}
+
 interface PixelSnowfallProps {
   active?: boolean
+  showSnowfall?: boolean
 }
 
 interface Flake {
@@ -89,7 +157,8 @@ function createRandomSnowbank(width: number, maxBank: number): Float32Array {
   const p2 = Math.random() * Math.PI * 2
   const p3 = Math.random() * Math.PI * 2
   const baseLevel =
-    SNOWBANK_CONFIG.baseLevelMin + Math.random() * Math.max(1.5, maxBank * SNOWBANK_CONFIG.baseLevelRatio)
+    SNOWBANK_CONFIG.baseLevelMin +
+    Math.random() * Math.max(1.5, maxBank * SNOWBANK_CONFIG.baseLevelRatio)
   const amp1 =
     SNOWBANK_CONFIG.amp1Min + Math.random() * Math.max(0.8, maxBank * SNOWBANK_CONFIG.amp1Ratio)
   const amp2 =
@@ -104,15 +173,21 @@ function createRandomSnowbank(width: number, maxBank: number): Float32Array {
     const clamped = Math.max(SNOWBANK_CONFIG.floorHeight, Math.min(maxBank, raw))
     const distFromEnd = bankWidth - 1 - x
     const edgeFactor =
-      distFromEnd < SNOWBANK_CONFIG.taperColumns ? distFromEnd / SNOWBANK_CONFIG.taperColumns : 1
+      SNOWBANK_CONFIG.taperColumns > 0 && distFromEnd < SNOWBANK_CONFIG.taperColumns
+        ? distFromEnd / SNOWBANK_CONFIG.taperColumns
+        : 1
     heights[x] = clamped * edgeFactor
   }
   return heights
 }
 
-export function PixelSnowfall({ active = true }: PixelSnowfallProps) {
+export function PixelSnowfall({ active = true, showSnowfall = true }: PixelSnowfallProps) {
   const bankCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const snowCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const spriteRefs = useRef<(HTMLImageElement | null)[]>([])
+  const showSnowfallRef = useRef(showSnowfall)
+  showSnowfallRef.current = showSnowfall
+  const sprites = useMemo(() => (active ? generateRandomSprites() : []), [active])
 
   useEffect(() => {
     const bankCanvas = bankCanvasRef.current
@@ -175,33 +250,35 @@ export function PixelSnowfall({ active = true }: PixelSnowfallProps) {
       bankCtx.clearRect(0, 0, width, height)
       const t = now * 0.001
 
-      for (let i = 0; i < flakes.length; i++) {
-        const flake = flakes[i]
-        flake.y += flake.speed
-        flake.x += flake.drift + Math.sin(t + flake.phase) * SNOWFALL_CONFIG.swayAmplitude
+      if (showSnowfallRef.current) {
+        for (let i = 0; i < flakes.length; i++) {
+          const flake = flakes[i]
+          flake.y += flake.speed
+          flake.x += flake.drift + Math.sin(t + flake.phase) * SNOWFALL_CONFIG.swayAmplitude
 
-        if (flake.y > height + 3) {
-          flakes[i] = createFlake(width, height, false)
-          continue
-        }
-        if (flake.x < -3) flake.x = width + 2
-        if (flake.x > width + 3) flake.x = -2
+          if (flake.y > height + 3) {
+            flakes[i] = createFlake(width, height, false)
+            continue
+          }
+          if (flake.x < -3) flake.x = width + 2
+          if (flake.x > width + 3) flake.x = -2
 
-        const px = Math.round(flake.x)
-        const py = Math.round(flake.y)
+          const px = Math.round(flake.x)
+          const py = Math.round(flake.y)
 
-        snowCtx.fillStyle = `rgba(${SNOWFALL_CONFIG.flakeColor}, ${flake.alpha.toFixed(2)})`
-        if (flake.size === 1) {
-          snowCtx.fillRect(px, py, 1, 1)
-        } else if (flake.size === 2) {
-          snowCtx.fillRect(px, py, 2, 2)
-        } else {
-          snowCtx.fillRect(px, py - 1, 1, 3)
-          snowCtx.fillRect(px - 1, py, 3, 1)
+          snowCtx.fillStyle = `rgba(${SNOWFALL_CONFIG.flakeColor}, ${flake.alpha.toFixed(2)})`
+          if (flake.size === 1) {
+            snowCtx.fillRect(px, py, 1, 1)
+          } else if (flake.size === 2) {
+            snowCtx.fillRect(px, py, 2, 2)
+          } else {
+            snowCtx.fillRect(px, py - 1, 1, 3)
+            snowCtx.fillRect(px - 1, py, 3, 1)
+          }
         }
       }
 
-      // Smoothly morph the left-side pixel snowbank toward its current random target
+      // Smoothly morph the pixel snowbank toward its current random target
       for (let x = 0; x < snowHeights.length; x++) {
         snowHeights[x] += (targetHeights[x] - snowHeights[x]) * SNOWBANK_CONFIG.morphSpeed
         const h = Math.floor(snowHeights[x])
@@ -223,6 +300,18 @@ export function PixelSnowfall({ active = true }: PixelSnowfallProps) {
           bankCtx.fillRect(x, topY + topBand + midBand, 1, botBand)
         }
       }
+
+      // Rise and fall each tree/snowman with the snowbank column directly beneath it
+      for (let i = 0; i < sprites.length; i++) {
+        const img = spriteRefs.current[i]
+        if (!img) continue
+        const col = Math.max(
+          0,
+          Math.min(snowHeights.length - 1, Math.round((sprites[i].leftPct / 100) * width))
+        )
+        const bankPx = Math.floor(snowHeights[col]) * SNOWFALL_CONFIG.pixelScale
+        img.style.bottom = `${Math.max(0, bankPx - SNOWBANK_SPRITES_CONFIG.snowTuckPx)}px`
+      }
     }
 
     rafId = window.requestAnimationFrame(render)
@@ -230,12 +319,33 @@ export function PixelSnowfall({ active = true }: PixelSnowfallProps) {
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', handleResize)
     }
-  }, [active])
+  }, [active, sprites])
 
   if (!active) return null
 
   return (
     <>
+      {sprites.map((sprite, idx) => (
+        <img
+          key={idx}
+          ref={(el) => {
+            spriteRefs.current[idx] = el
+          }}
+          src={sprite.src}
+          alt=""
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: sprite.left,
+            bottom: '8px',
+            height: sprite.height,
+            width: 'auto',
+            pointerEvents: 'none',
+            zIndex: 2,
+            imageRendering: 'pixelated',
+          }}
+        />
+      ))}
       <canvas
         ref={bankCanvasRef}
         aria-hidden="true"
@@ -244,22 +354,6 @@ export function PixelSnowfall({ active = true }: PixelSnowfallProps) {
           inset: 0,
           width: '100%',
           height: '100%',
-          pointerEvents: 'none',
-          zIndex: 2,
-          imageRendering: 'pixelated',
-        }}
-      />
-      <img
-        src={snowbankPixelArt}
-        alt=""
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100%',
-          height: 'auto',
           pointerEvents: 'none',
           zIndex: 3,
           imageRendering: 'pixelated',
