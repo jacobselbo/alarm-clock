@@ -60,6 +60,23 @@ export interface MqttStatus {
   last_message_at?: string | null
 }
 
+export interface ActiveTimer {
+  id: string
+  label: string
+  ends_at: string
+  total_seconds: number
+}
+
+export interface SavedMessage {
+  id: string
+  text?: string | null
+  sender?: string | null
+  media_url?: string | null
+  media_type?: 'image' | 'gif' | null
+  after_dismiss_audio_url?: string | null
+  saved_at: string
+}
+
 export interface StatusResponse {
   current_time: string
   current_date: string
@@ -67,6 +84,8 @@ export interface StatusResponse {
   display: ActiveDisplayState
   active_sound?: SoundCommand | null
   queued_sound?: SoundCommand | null
+  active_timer?: ActiveTimer | null
+  reunion_dates?: string[] | null
   mqtt?: MqttStatus
 }
 

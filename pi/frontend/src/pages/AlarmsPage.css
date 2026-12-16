@@ -16,13 +16,16 @@
   flex-direction: column;
 }
 
-.add-alarm-card {
+.alarms-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
   position: sticky;
   top: 0;
 }
 
 @media (max-width: 820px) {
-  .add-alarm-card {
+  .alarms-right-col {
     position: static;
   }
 }

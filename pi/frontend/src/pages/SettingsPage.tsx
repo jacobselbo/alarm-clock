@@ -1,14 +1,20 @@
 import { memo, useEffect, useState } from 'react'
 import {
   Bug,
+  CalendarHeart,
   ChevronDown,
   ChevronUp,
   Clock,
   Cloud,
+  CloudSun,
   EyeOff,
+  Heart,
   Image as ImageIcon,
   Lock,
+  MapPin,
+  MessageSquare,
   Monitor,
+  Moon,
   Play,
   Power,
   RefreshCw,
@@ -17,6 +23,8 @@ import {
   Square,
   Tag,
   Timer,
+  Trash2,
+  Type,
   Volume2,
   Wifi,
 } from 'lucide-react'
@@ -31,6 +39,7 @@ import type {
   MqttStatus,
   PhotoIntervalSeconds,
   PhotoTransition,
+  SavedMessage,
   VolumeLevel,
 } from '../types'
 import './SettingsPage.css'
@@ -132,6 +141,12 @@ interface SettingsPageProps {
   idleBehavior: IdleBehavior
   debugMode: boolean
   christmasMode: boolean
+  showPhotoTitle: boolean
+  showPhotoLocation: boolean
+  showPhotoMessage: boolean
+  showWeatherPill: boolean
+  showNextDatePill: boolean
+  nightDimEnabled: boolean
   isBackendConnected: boolean
   mqttStatus: MqttStatus
   appVersion: string | null
@@ -145,6 +160,13 @@ interface SettingsPageProps {
   onChangeIdleBehavior: (behavior: IdleBehavior) => void
   onChangeDebugMode: (enabled: boolean) => void
   onChangeChristmasMode: (enabled: boolean) => void
+  onChangeShowPhotoTitle: (enabled: boolean) => void
+  onChangeShowPhotoLocation: (enabled: boolean) => void
+  onChangeShowPhotoMessage: (enabled: boolean) => void
+  onChangeShowWeatherPill: (enabled: boolean) => void
+  onChangeShowNextDatePill: (enabled: boolean) => void
+  onChangeNightDimEnabled: (enabled: boolean) => void
+  onReplaySavedMessage: () => void
 }
 
 function getMqttStatusDisplay(mqttStatus: MqttStatus): {
@@ -196,6 +218,12 @@ export const SettingsPage = memo(function SettingsPage({
   idleBehavior,
   debugMode,
   christmasMode,
+  showPhotoTitle,
+  showPhotoLocation,
+  showPhotoMessage,
+  showWeatherPill,
+  showNextDatePill,
+  nightDimEnabled,
   isBackendConnected,
   mqttStatus,
   appVersion,
@@ -209,6 +237,13 @@ export const SettingsPage = memo(function SettingsPage({
   onChangeIdleBehavior,
   onChangeDebugMode,
   onChangeChristmasMode,
+  onChangeShowPhotoTitle,
+  onChangeShowPhotoLocation,
+  onChangeShowPhotoMessage,
+  onChangeShowWeatherPill,
+  onChangeShowNextDatePill,
+  onChangeNightDimEnabled,
+  onReplaySavedMessage,
 }: SettingsPageProps) {
   const [isTestingSound, setIsTestingSound] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
@@ -228,6 +263,9 @@ export const SettingsPage = memo(function SettingsPage({
   const [wifiPassword, setWifiPassword] = useState('')
   const [isPasswordKbOpen, setIsPasswordKbOpen] = useState(false)
   const [systemExpanded, setSystemExpanded] = useState(false)
+  const [savedMessagesOpen, setSavedMessagesOpen] = useState(false)
+  const [savedMessages, setSavedMessages] = useState<SavedMessage[]>([])
+  const [loadingSavedMessages, setLoadingSavedMessages] = useState(false)
   const mqttDisplay = getMqttStatusDisplay(mqttStatus)
 
   useEffect(() => {
@@ -297,6 +335,45 @@ export const SettingsPage = memo(function SettingsPage({
       connectToWifi(selectedSsid, wifiPassword)
     }
     setWifiPassword('')
+  }
+
+  const openSavedMessages = async () => {
+    setSavedMessagesOpen(true)
+    setLoadingSavedMessages(true)
+    try {
+      const res = await fetch('/api/messages/saved')
+      if (res.ok) {
+        const data: SavedMessage[] = await res.json()
+        setSavedMessages(data)
+      }
+    } catch {
+      // Ignore fetch errors
+    } finally {
+      setLoadingSavedMessages(false)
+    }
+  }
+
+  const handleReplayMessage = async (id: string) => {
+    try {
+      const res = await fetch(`/api/messages/saved/${id}/replay`, { method: 'POST' })
+      if (res.ok) {
+        setSavedMessagesOpen(false)
+        onReplaySavedMessage()
+      }
+    } catch {
+      // Ignore replay errors
+    }
+  }
+
+  const handleDeleteSavedMessage = async (id: string) => {
+    try {
+      const res = await fetch(`/api/messages/saved/${id}`, { method: 'DELETE' })
+      if (res.ok) {
+        setSavedMessages((prev) => prev.filter((m) => m.id !== id))
+      }
+    } catch {
+      // Ignore delete errors
+    }
   }
 
   const handleToggleTestSound = () => {
@@ -568,6 +645,125 @@ export const SettingsPage = memo(function SettingsPage({
               ariaLabel="Idle Display Mode"
             />
           </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Moon size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Night Dimming</span>
+                <p className="setting-subtitle">Dim screen 8h before next alarm (tap wakes 1m)</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={nightDimEnabled ? 'on' : 'off'}
+              onChange={(val) => onChangeNightDimEnabled(val === 'on')}
+              ariaLabel="Night Dimming"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Heart size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Saved Messages</span>
+                <p className="setting-subtitle">Replay hearted messages &amp; notes</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="setting-test-btn"
+              onClick={openSavedMessages}
+              disabled={!isBackendConnected}
+            >
+              <Heart size={18} />
+              <span>Open</span>
+            </button>
+          </div>
+        </section>
+
+        <section className="page-card pixel-frame settings-group-card">
+          <h2 className="settings-group-heading">Top Bar Pills</h2>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Type size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Title</span>
+                <p className="setting-subtitle">Show photo caption pill</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={showPhotoTitle ? 'on' : 'off'}
+              onChange={(val) => onChangeShowPhotoTitle(val === 'on')}
+              ariaLabel="Show Title Pill"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <MapPin size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Location</span>
+                <p className="setting-subtitle">Show photo location pill</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={showPhotoLocation ? 'on' : 'off'}
+              onChange={(val) => onChangeShowPhotoLocation(val === 'on')}
+              ariaLabel="Show Location Pill"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <MessageSquare size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Message</span>
+                <p className="setting-subtitle">Show photo message pill</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={showPhotoMessage ? 'on' : 'off'}
+              onChange={(val) => onChangeShowPhotoMessage(val === 'on')}
+              ariaLabel="Show Message Pill"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <CloudSun size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Weather</span>
+                <p className="setting-subtitle">Show current temperature &amp; weather</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={showWeatherPill ? 'on' : 'off'}
+              onChange={(val) => onChangeShowWeatherPill(val === 'on')}
+              ariaLabel="Show Weather Pill"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <CalendarHeart size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Next Date</span>
+                <p className="setting-subtitle">Countdown to next visit</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={showNextDatePill ? 'on' : 'off'}
+              onChange={(val) => onChangeShowNextDatePill(val === 'on')}
+              ariaLabel="Show Next Date Pill"
+            />
+          </div>
         </section>
 
         <section className="page-card pixel-frame settings-group-card">
@@ -795,6 +991,79 @@ export const SettingsPage = memo(function SettingsPage({
         onChange={setWifiPassword}
         onClose={handlePasswordKbDone}
       />
+
+      {savedMessagesOpen && (
+        <div className="overlay-container" role="dialog" aria-modal="true" aria-label="Saved Messages">
+          <div
+            className="page-card pixel-frame"
+            style={{
+              width: '92%',
+              maxWidth: '580px',
+              maxHeight: '80vh',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              padding: '20px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <h2 className="settings-group-heading" style={{ margin: 0 }}>
+                Saved Messages
+              </h2>
+              <button
+                type="button"
+                className="setting-test-btn"
+                onClick={() => setSavedMessagesOpen(false)}
+              >
+                <span>Close</span>
+              </button>
+            </div>
+
+            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {loadingSavedMessages ? (
+                <p className="setting-subtitle">Loading saved messages...</p>
+              ) : savedMessages.length === 0 ? (
+                <p className="setting-subtitle">No hearted messages yet. Tap Heart on a message to save it!</p>
+              ) : (
+                savedMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className="wifi-network-item"
+                    style={{ alignItems: 'center', gap: '12px' }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, marginBottom: '4px' }}>
+                        From {msg.sender || 'Server'}
+                      </div>
+                      <div style={{ opacity: 0.85, wordBreak: 'break-word' }}>
+                        {msg.text || (msg.media_url ? 'Media message' : 'Message')}
+                      </div>
+                    </div>
+                    <div className="setting-sound-controls">
+                      <button
+                        type="button"
+                        className="setting-test-btn"
+                        onClick={() => handleReplayMessage(msg.id)}
+                      >
+                        <Play size={16} />
+                        <span>Replay</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="setting-test-btn playing"
+                        onClick={() => handleDeleteSavedMessage(msg.id)}
+                        aria-label="Delete saved message"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 })

@@ -1,13 +1,19 @@
 import { useState } from 'react'
-import { BellRing, Bug, Puzzle, Vibrate } from 'lucide-react'
+import { BellRing, Bug, Moon, Puzzle, Vibrate } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import './DebugPage.css'
 
 interface DebugPageProps {
   onTriggerAlarm: (options: { bed_shaker: boolean; require_puzzle: boolean }) => Promise<void>
+  debugNightMode: boolean
+  onToggleDebugNightMode: () => void
 }
 
-export function DebugPage({ onTriggerAlarm }: DebugPageProps) {
+export function DebugPage({
+  onTriggerAlarm,
+  debugNightMode,
+  onToggleDebugNightMode,
+}: DebugPageProps) {
   const [bedShaker, setBedShaker] = useState(false)
   const [requirePuzzle, setRequirePuzzle] = useState(false)
   const [isTriggering, setIsTriggering] = useState(false)
@@ -65,6 +71,17 @@ export function DebugPage({ onTriggerAlarm }: DebugPageProps) {
         >
           <BellRing size={28} />
           <span>{isTriggering ? 'Triggering Alarm...' : 'Trigger Alarm Now'}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`chip-btn debug-option-btn ${debugNightMode ? 'active' : ''}`}
+          aria-pressed={debugNightMode}
+          onClick={onToggleDebugNightMode}
+          style={{ marginTop: '12px', width: '100%', justifyContent: 'center' }}
+        >
+          <Moon size={22} />
+          <span>{debugNightMode ? 'Disable Test Night Mode' : 'Enable Test Night Mode'}</span>
         </button>
       </section>
     </main>

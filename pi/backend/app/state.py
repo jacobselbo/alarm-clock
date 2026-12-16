@@ -3,6 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Optional
 from uuid import uuid4
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.bed_shaker import sync_bed_shaker_for_display
@@ -12,9 +13,18 @@ from app.models.command import ActiveDisplayState, SoundCommand
 
 logger = logging.getLogger("app.state")
 
+
+class ActiveTimer(BaseModel):
+    id: str
+    label: str
+    ends_at: str
+    total_seconds: int
+
+
 active_display: ActiveDisplayState = ActiveDisplayState()
 active_sound: Optional[SoundCommand] = None
 queued_sound: Optional[SoundCommand] = None
+active_timer: Optional[ActiveTimer] = None
 last_triggered_minute: str = ""
 
 
@@ -34,6 +44,30 @@ def get_active_sound() -> Optional[SoundCommand]:
 
 def get_queued_sound() -> Optional[SoundCommand]:
     return queued_sound
+
+
+def get_active_timer() -> Optional[ActiveTimer]:
+    return active_timer
+
+
+def start_active_timer(minutes: int, label: str = "Nap Timer") -> Optional[ActiveTimer]:
+    global active_timer
+    if minutes <= 0:
+        return None
+    total_seconds = minutes * 60
+    ends_at = (datetime.now() + timedelta(seconds=total_seconds)).isoformat()
+    active_timer = ActiveTimer(
+        id=uuid4().hex,
+        label=label,
+        ends_at=ends_at,
+        total_seconds=total_seconds,
+    )
+    return active_timer
+
+
+def clear_active_timer() -> None:
+    global active_timer
+    active_timer = None
 
 
 def apply_sound_command(cmd: SoundCommand) -> SoundCommand:
@@ -68,6 +102,32 @@ async def alarm_checker_loop():
         now = datetime.now()
         current_time_str = now.strftime("%H:%M")
         current_day = day_map[now.weekday()]
+
+        # Check if quick nap/countdown timer finished
+        if active_timer is not None:
+            try:
+                timer_end = datetime.fromisoformat(active_timer.ends_at)
+                if now >= timer_end:
+                    finished_timer = active_timer
+                    clear_active_timer()
+                    timer_alarm = AlarmRead(
+                        id=f"timer-{finished_timer.id}",
+                        time=now.strftime("%H:%M"),
+                        label=finished_timer.label,
+                        days=[],
+                        enabled=True,
+                        bed_shaker=False,
+                        require_puzzle=False,
+                    )
+                    set_active_display(
+                        ActiveDisplayState(
+                            type="alarm",
+                            alarm=timer_alarm,
+                            expires_at=(now + timedelta(minutes=5)).isoformat(),
+                        )
+                    )
+            except Exception:
+                pass
 
         # Expire temporary message/media commands (and 5-minute alarm timeout)
         if active_display.expires_at:

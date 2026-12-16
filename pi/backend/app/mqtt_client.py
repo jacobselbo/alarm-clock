@@ -4,10 +4,14 @@ import os
 from datetime import datetime
 from typing import Literal, Optional
 
+from paho.mqtt.client import Client
 import paho.mqtt.client as mqtt
 from pydantic import BaseModel
+from sqlmodel import Session
 
+from app.database import engine
 from app.models.command import ActiveDisplayState, MediaCommand, MessageCommand, SoundCommand
+from app.models.setting import AppSetting
 from app.state import apply_sound_command, set_active_display
 
 logger = logging.getLogger("app.mqtt")
@@ -66,6 +70,20 @@ def _handle_command_payload(topic: str, payload_bytes: bytes) -> None:
         apply_sound_command(cmd)
     elif topic.endswith("/dismiss") or action == "dismiss":
         set_active_display(ActiveDisplayState(type="clock"))
+    elif topic.endswith("/reunion-dates") or action == "reunion_dates":
+        raw_dates = data.get("dates")
+        if isinstance(raw_dates, list):
+            cleaned = [str(d).strip() for d in raw_dates if isinstance(d, str) and d.strip()]
+            with Session(engine) as session:
+                encoded = json.dumps(cleaned)
+                existing = session.get(AppSetting, "reunionDates")
+                if existing:
+                    existing.value = encoded
+                    session.add(existing)
+                else:
+                    session.add(AppSetting(key="reunionDates", value=encoded))
+                session.commit()
+            logger.info("Updated reunionDates via MQTT: %s", cleaned)
 
 
 def start_mqtt_client() -> None:

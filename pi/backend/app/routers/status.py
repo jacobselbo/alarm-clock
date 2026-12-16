@@ -1,4 +1,5 @@
 from datetime import datetime
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -6,10 +7,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, func, select
 
-from app.database import get_session
+from app.database import engine, get_session
 from app.models.alarm import Alarm
+from app.models.setting import AppSetting
 from app.mqtt_client import get_mqtt_status
-from app.state import get_active_display, get_active_sound, get_queued_sound
+from app.state import get_active_display, get_active_sound, get_active_timer, get_queued_sound
 
 router = APIRouter(prefix="/api", tags=["status"])
 _update_process: Optional[subprocess.Popen] = None
@@ -39,6 +41,19 @@ def get_health(session: Session = Depends(get_session)):
     }
 
 
+def _get_reunion_dates() -> Optional[list[str]]:
+    try:
+        with Session(engine) as session:
+            row = session.get(AppSetting, "reunionDates")
+            if row:
+                parsed = json.loads(row.value)
+                if isinstance(parsed, list):
+                    return [str(d) for d in parsed if isinstance(d, str)]
+    except Exception:
+        pass
+    return None
+
+
 @router.get("/status")
 def get_status():
     now = datetime.now()
@@ -49,6 +64,8 @@ def get_status():
         "display": get_active_display(),
         "active_sound": get_active_sound(),
         "queued_sound": get_queued_sound(),
+        "active_timer": get_active_timer(),
+        "reunion_dates": _get_reunion_dates(),
         "mqtt": get_mqtt_status(),
     }
 

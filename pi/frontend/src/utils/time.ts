@@ -38,7 +38,10 @@ function toLocalDateStr(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-export function getNextUpcomingAlarm(alarms: Alarm[], now: Date): Alarm | null {
+function findNextAlarmMatch(
+  alarms: Alarm[],
+  now: Date
+): { alarm: Alarm; deltaMinutes: number } | null {
   const enabledAlarms = alarms.filter((a) => a.enabled)
   if (!enabledAlarms.length) return null
 
@@ -76,5 +79,22 @@ export function getNextUpcomingAlarm(alarms: Alarm[], now: Date): Alarm | null {
     }
   }
 
-  return bestAlarm
+  return bestAlarm ? { alarm: bestAlarm, deltaMinutes: bestDeltaMinutes } : null
+}
+
+export function getNextUpcomingAlarm(alarms: Alarm[], now: Date): Alarm | null {
+  return findNextAlarmMatch(alarms, now)?.alarm ?? null
+}
+
+export function getMinutesUntilNextAlarm(alarms: Alarm[], now: Date): number | null {
+  return findNextAlarmMatch(alarms, now)?.deltaMinutes ?? null
+}
+
+export function formatTimerRemaining(endsAtIso: string, now: Date): string | null {
+  const endMs = new Date(endsAtIso).getTime()
+  if (Number.isNaN(endMs)) return null
+  const remainingSec = Math.max(0, Math.ceil((endMs - now.getTime()) / 1000))
+  const mins = Math.floor(remainingSec / 60)
+  const secs = remainingSec % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
 }

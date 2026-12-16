@@ -15,21 +15,21 @@ export const ALARM_SOUNDS: Record<string, SoundClipConfig> = {
     label: 'Digital',
     url: '/sounds/digital.mp3',
     startSeconds: 0,
-    // endSeconds: 10,
+    endSeconds: 5,
     loop: true,
   },
   mechanical: {
     label: 'Mechanical',
     url: '/sounds/mechanical.mp3',
     startSeconds: 0,
-    // endSeconds: 10,
+    endSeconds: 13,
     loop: true,
   },
   mechanical2: {
     label: 'Mechanical 2',
     url: '/sounds/mechanical2.mp3',
     startSeconds: 0,
-    // endSeconds: 10,
+    // endSeconds: 5,
     loop: true,
   },
 }
@@ -45,14 +45,35 @@ export const ALARM_SOUND_OPTIONS = [
   })),
 ]
 
-let activeAlarmAudio: HTMLAudioElement | null = null
-let activeCleanup: (() => void) | null = null
+let activeAudioCtx: AudioContext | null = null
+let activeSourceNode: AudioBufferSourceNode | null = null
+let activeGainNode: GainNode | null = null
+let activePlayToken = 0
+const decodedBufferCache = new Map<string, AudioBuffer>()
+
 let activeRemoteAudio: HTMLAudioElement | null = null
 let activeRemoteCleanup: (() => void) | null = null
 
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) return null
+  if (!activeAudioCtx) {
+    activeAudioCtx = new Ctor()
+  }
+  if (activeAudioCtx.state === 'suspended') {
+    activeAudioCtx.resume().catch(() => { })
+  }
+  return activeAudioCtx
+}
+
 export function setAlarmAudioVolume(volume: number): void {
-  if (activeAlarmAudio) {
-    activeAlarmAudio.volume = Math.max(0, Math.min(1, volume))
+  const clamped = Math.max(0, Math.min(1, volume))
+  if (activeGainNode && activeAudioCtx) {
+    activeGainNode.gain.cancelScheduledValues(activeAudioCtx.currentTime)
+    activeGainNode.gain.setValueAtTime(clamped, activeAudioCtx.currentTime)
   }
 }
 
@@ -109,20 +130,34 @@ export function playRemoteSound(
 }
 
 export function stopAlarmAudio(): void {
-  if (activeCleanup) {
-    activeCleanup()
-    activeCleanup = null
+  activePlayToken += 1
+  if (activeSourceNode) {
+    activeSourceNode.onended = null
+    try {
+      activeSourceNode.stop()
+    } catch {
+      // Ignore if already stopped
+    }
+    try {
+      activeSourceNode.disconnect()
+    } catch {
+      // Ignore disconnect errors
+    }
+    activeSourceNode = null
   }
-  if (activeAlarmAudio) {
-    activeAlarmAudio.pause()
-    activeAlarmAudio.currentTime = 0
-    activeAlarmAudio = null
+  if (activeGainNode) {
+    try {
+      activeGainNode.disconnect()
+    } catch {
+      // Ignore disconnect errors
+    }
+    activeGainNode = null
   }
 }
 
 export function playAlarmAudio(
   soundKey = DEFAULT_ALARM_SOUND,
-  options?: { loop?: boolean; volume?: number; onEnded?: () => void }
+  options?: { loop?: boolean; volume?: number; rampSeconds?: number; onEnded?: () => void }
 ): void {
   stopAlarmAudio()
 
@@ -135,69 +170,80 @@ export function playAlarmAudio(
   const config = ALARM_SOUNDS[resolvedKey] ?? ALARM_SOUNDS[DEFAULT_ALARM_SOUND]
   if (!config) return
 
-  const audio = new Audio(config.url)
-  audio.volume = Math.max(0, Math.min(1, options?.volume ?? 1))
-  activeAlarmAudio = audio
+  const ctx = getAudioContext()
+  if (!ctx) return
 
-  const start = Math.max(0, config.startSeconds)
-  const end = config.endSeconds
+  const token = ++activePlayToken
+  const targetVolume = Math.max(0, Math.min(1, options?.volume ?? 1))
+  const rampSeconds = Math.max(0, options?.rampSeconds ?? 0)
+  const startVolume = rampSeconds > 0 ? Math.max(0.05, targetVolume * 0.15) : targetVolume
   const shouldLoop = options?.loop ?? config.loop ?? true
 
-  const seekToStart = () => {
-    try {
-      audio.currentTime = start
-    } catch {
-      // Ignore seek errors before metadata is ready
+  const startPlayback = (buffer: AudioBuffer) => {
+    if (token !== activePlayToken) return
+
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+
+    const start = Math.max(0, Math.min(config.startSeconds, buffer.duration))
+    const end =
+      config.endSeconds !== undefined
+        ? Math.max(start, Math.min(config.endSeconds, buffer.duration))
+        : buffer.duration
+
+    if (shouldLoop) {
+      source.loop = true
+      source.loopStart = start
+      source.loopEnd = end
     }
-  }
 
-  const handleLoadedMetadata = () => {
-    seekToStart()
-    audio.play().catch((err) => {
-      console.warn('Alarm audio playback blocked or failed:', err)
-      options?.onEnded?.()
-    })
-  }
+    const gain = ctx.createGain()
+    const now = ctx.currentTime
+    gain.gain.setValueAtTime(startVolume, now)
+    if (rampSeconds > 0 && targetVolume > startVolume) {
+      gain.gain.linearRampToValueAtTime(targetVolume, now + rampSeconds)
+    }
 
-  const handleTimeUpdate = () => {
-    if (end !== undefined && audio.currentTime >= end) {
-      if (shouldLoop) {
-        seekToStart()
-        audio.play().catch(() => {})
-      } else {
+    source.connect(gain)
+    gain.connect(ctx.destination)
+
+    source.onended = () => {
+      if (token !== activePlayToken) return
+      if (!shouldLoop) {
         stopAlarmAudio()
         options?.onEnded?.()
       }
     }
-  }
 
-  const handleEnded = () => {
+    activeSourceNode = source
+    activeGainNode = gain
+
     if (shouldLoop) {
-      seekToStart()
-      audio.play().catch(() => {})
+      source.start(0, start)
     } else {
-      stopAlarmAudio()
-      options?.onEnded?.()
+      source.start(0, start, Math.max(0, end - start))
     }
   }
 
-  const handleError = () => {
-    console.warn(`Could not load alarm sound: ${config.url}`)
-    options?.onEnded?.()
+  const cached = decodedBufferCache.get(config.url)
+  if (cached) {
+    startPlayback(cached)
+    return
   }
 
-  audio.addEventListener('loadedmetadata', handleLoadedMetadata)
-  audio.addEventListener('timeupdate', handleTimeUpdate)
-  audio.addEventListener('ended', handleEnded)
-  audio.addEventListener('error', handleError)
-
-  activeCleanup = () => {
-    audio.removeEventListener('loadedmetadata', handleLoadedMetadata)
-    audio.removeEventListener('timeupdate', handleTimeUpdate)
-    audio.removeEventListener('ended', handleEnded)
-    audio.removeEventListener('error', handleError)
-  }
-
-  // Trigger load & attempt play immediately
-  audio.load()
+  fetch(config.url)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return res.arrayBuffer()
+    })
+    .then((arrayBuf) => ctx.decodeAudioData(arrayBuf))
+    .then((decoded) => {
+      decodedBufferCache.set(config.url, decoded)
+      startPlayback(decoded)
+    })
+    .catch((err) => {
+      if (token !== activePlayToken) return
+      console.warn(`Could not load alarm sound (${config.url}):`, err)
+      options?.onEnded?.()
+    })
 }

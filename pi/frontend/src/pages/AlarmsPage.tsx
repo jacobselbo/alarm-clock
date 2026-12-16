@@ -1,17 +1,21 @@
 import React, { useState } from 'react'
-import { CalendarOff, Plus, Puzzle, Trash2, Vibrate } from 'lucide-react'
+import { CalendarOff, Plus, Puzzle, Timer, Trash2, Vibrate, X } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import { PageHeader } from '../components/PageHeader'
 import { TimeSelector } from '../components/TimeSelector'
 import { VirtualKeyboard } from '../components/VirtualKeyboard'
-import type { Alarm } from '../types'
-import { ALL_DAYS, formatAlarmTime } from '../utils/time'
+import type { ActiveTimer, Alarm } from '../types'
+import { ALL_DAYS, formatAlarmTime, formatTimerRemaining } from '../utils/time'
 import './AlarmsPage.css'
 
 interface AlarmsPageProps {
   alarms: Alarm[]
   enabledAlarmsCount: number
   is24Hour: boolean
+  activeTimer: ActiveTimer | null
+  now: Date
+  onStartTimer: (minutes: number) => void
+  onCancelTimer: () => void
   onToggleAlarm: (id: string) => void
   onSkipNextAlarm: (id: string) => void
   onUpdateAlarmOptions: (
@@ -32,6 +36,10 @@ export function AlarmsPage({
   alarms,
   enabledAlarmsCount,
   is24Hour,
+  activeTimer,
+  now,
+  onStartTimer,
+  onCancelTimer,
   onToggleAlarm,
   onSkipNextAlarm,
   onUpdateAlarmOptions,
@@ -168,8 +176,9 @@ export function AlarmsPage({
           )}
         </section>
 
-        <section className="page-card pixel-frame add-alarm-card">
-          <h2 className="section-heading">Add Alarm</h2>
+        <div className="alarms-right-col">
+          <section className="page-card pixel-frame add-alarm-card">
+            <h2 className="section-heading">Add Alarm</h2>
           <form onSubmit={handleSubmit} className="add-alarm-form">
             <div className="form-group">
               <label>Time</label>
@@ -235,6 +244,39 @@ export function AlarmsPage({
             </button>
           </form>
         </section>
+
+        <section className="page-card pixel-frame">
+          <h2 className="section-heading">Quick Nap Timer</h2>
+          {activeTimer ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.95rem', fontWeight: 700 }}>
+                <Timer size={22} />
+                <span>
+                  {activeTimer.label}: {formatTimerRemaining(activeTimer.ends_at, now) ?? '0:00'}
+                </span>
+              </div>
+              <button type="button" className="chip-btn" onClick={onCancelTimer}>
+                <X size={18} />
+                <span>Cancel Timer</span>
+              </button>
+            </div>
+          ) : (
+            <div className="alarm-option-chips" style={{ marginTop: 0 }}>
+              {[15, 30, 45, 60].map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  className="chip-btn chip-btn-lg"
+                  onClick={() => onStartTimer(mins)}
+                >
+                  <Timer size={18} />
+                  <span>{mins}m</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+        </div>
       </div>
 
       <VirtualKeyboard

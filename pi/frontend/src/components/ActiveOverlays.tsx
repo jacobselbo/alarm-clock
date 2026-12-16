@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Heart } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import type { ActiveDisplayState } from '../types'
 import { formatAlarmTime } from '../utils/time'
@@ -23,9 +24,35 @@ export function ActiveOverlays({
   onDismissCommand,
 }: ActiveOverlaysProps) {
   const [showPuzzle, setShowPuzzle] = useState(false)
+  const [isSavingMsg, setIsSavingMsg] = useState(false)
+  const [isSavedMsg, setIsSavedMsg] = useState(false)
+
+  useEffect(() => {
+    setIsSavedMsg(false)
+    setIsSavingMsg(false)
+  }, [activeDisplay.message?.text, activeDisplay.message?.sender, activeDisplay.message?.media_url])
 
   if (activeDisplay.type === 'clock') {
     return null
+  }
+
+  const handleSaveMessage = async () => {
+    if (!activeDisplay.message || isSavingMsg || isSavedMsg) return
+    setIsSavingMsg(true)
+    try {
+      const res = await fetch('/api/messages/saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(activeDisplay.message),
+      })
+      if (res.ok) {
+        setIsSavedMsg(true)
+      }
+    } catch {
+      // Ignore save errors
+    } finally {
+      setIsSavingMsg(false)
+    }
   }
 
   const requiresPuzzle = Boolean(activeDisplay.alarm?.require_puzzle)
@@ -107,14 +134,28 @@ export function ActiveOverlays({
             {activeDisplay.message?.text && (
               <div className="remote-message-text">{activeDisplay.message.text}</div>
             )}
-            <button
-              type="button"
-              className="touch-btn touch-btn-primary"
-              onClick={onDismissCommand}
-              style={{ margin: '0 auto' }}
-            >
-              Dismiss
-            </button>
+            <div className="alarm-actions" style={{ justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="touch-btn"
+                onClick={handleSaveMessage}
+                disabled={isSavingMsg || isSavedMsg}
+                style={{
+                  background: isSavedMsg ? 'rgba(244, 114, 182, 0.22)' : undefined,
+                  borderColor: isSavedMsg ? '#be185d' : undefined,
+                }}
+              >
+                <Heart size={20} fill={isSavedMsg ? 'currentColor' : 'none'} />
+                <span>{isSavedMsg ? 'Saved!' : isSavingMsg ? 'Saving...' : 'Heart'}</span>
+              </button>
+              <button
+                type="button"
+                className="touch-btn touch-btn-primary"
+                onClick={onDismissCommand}
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       )}

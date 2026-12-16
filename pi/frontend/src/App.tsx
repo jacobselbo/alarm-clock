@@ -6,11 +6,12 @@ import { ActiveOverlays } from './components/ActiveOverlays'
 import { PixelSnowfall } from './components/PixelSnowfall'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { DebugPage } from './pages/DebugPage'
-import { PictureFramePage } from './pages/PictureFramePage'
+import { DEFAULT_REUNION_DATES, PictureFramePage } from './pages/PictureFramePage'
 import { SettingsPage } from './pages/SettingsPage'
 import type {
-  Alarm,
   ActiveDisplayState,
+  ActiveTimer,
+  Alarm,
   BackgroundPhoto,
   IdleBehavior,
   IdleTimeoutSeconds,
@@ -32,7 +33,7 @@ import {
   setRemoteSoundVolume,
   stopAlarmAudio,
 } from './utils/audio'
-import { getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
+import { getMinutesUntilNextAlarm, getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
 import './App.css'
 
 type PageView = 'home' | 'alarms' | 'settings' | 'debug'
@@ -122,6 +123,10 @@ export default function App() {
   const [mqttStatus, setMqttStatus] = useState<MqttStatus>(DEFAULT_MQTT_STATUS)
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [weather, setWeather] = useState<WeatherInfo | null>(null)
+  const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(null)
+  const [reunionDates, setReunionDates] = useState<string[]>(DEFAULT_REUNION_DATES)
+  const [nightAwakeUntil, setNightAwakeUntil] = useState<number>(0)
+  const [debugForceNightMode, setDebugForceNightMode] = useState(false)
 
   const [activePage, setActivePage] = useState<PageView>('home')
   const [isIdle, setIsIdle] = useState(false)
@@ -131,6 +136,24 @@ export default function App() {
   const [debugMode, setDebugMode] = useState(() => readStoredBoolean('alarmClock.debugMode', false))
   const [christmasMode, setChristmasMode] = useState(() =>
     readStoredBoolean('alarmClock.christmasMode', false)
+  )
+  const [showPhotoTitle, setShowPhotoTitle] = useState(() =>
+    readStoredBoolean('alarmClock.showPhotoTitle', true)
+  )
+  const [showPhotoLocation, setShowPhotoLocation] = useState(() =>
+    readStoredBoolean('alarmClock.showPhotoLocation', true)
+  )
+  const [showPhotoMessage, setShowPhotoMessage] = useState(() =>
+    readStoredBoolean('alarmClock.showPhotoMessage', true)
+  )
+  const [showWeatherPill, setShowWeatherPill] = useState(() =>
+    readStoredBoolean('alarmClock.showWeatherPill', true)
+  )
+  const [showNextDatePill, setShowNextDatePill] = useState(() =>
+    readStoredBoolean('alarmClock.showNextDatePill', true)
+  )
+  const [nightDimEnabled, setNightDimEnabled] = useState(() =>
+    readStoredBoolean('alarmClock.nightDimEnabled', true)
   )
   const [photoTransition, setPhotoTransition] = useState<PhotoTransition>(() =>
     readStoredPhotoTransition()
@@ -178,6 +201,26 @@ export default function App() {
       // Ignore storage errors in restricted environments
     }
   }, [christmasMode])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('alarmClock.showPhotoTitle', String(showPhotoTitle))
+      localStorage.setItem('alarmClock.showPhotoLocation', String(showPhotoLocation))
+      localStorage.setItem('alarmClock.showPhotoMessage', String(showPhotoMessage))
+      localStorage.setItem('alarmClock.showWeatherPill', String(showWeatherPill))
+      localStorage.setItem('alarmClock.showNextDatePill', String(showNextDatePill))
+      localStorage.setItem('alarmClock.nightDimEnabled', String(nightDimEnabled))
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [
+    showPhotoTitle,
+    showPhotoLocation,
+    showPhotoMessage,
+    showWeatherPill,
+    showNextDatePill,
+    nightDimEnabled,
+  ])
 
   useEffect(() => {
     try {
@@ -260,12 +303,28 @@ export default function App() {
               alarmSound,
               alarmVolume,
               otherSoundVolume,
+              showPhotoTitle,
+              showPhotoLocation,
+              showPhotoMessage,
+              showWeatherPill,
+              showNextDatePill,
+              nightDimEnabled,
+              reunionDates,
             }),
           }).catch(() => {})
         } else {
           if (typeof saved.is24Hour === 'boolean') setIs24Hour(saved.is24Hour)
           if (typeof saved.debugMode === 'boolean') setDebugMode(saved.debugMode)
           if (typeof saved.christmasMode === 'boolean') setChristmasMode(saved.christmasMode)
+          if (typeof saved.showPhotoTitle === 'boolean') setShowPhotoTitle(saved.showPhotoTitle)
+          if (typeof saved.showPhotoLocation === 'boolean') setShowPhotoLocation(saved.showPhotoLocation)
+          if (typeof saved.showPhotoMessage === 'boolean') setShowPhotoMessage(saved.showPhotoMessage)
+          if (typeof saved.showWeatherPill === 'boolean') setShowWeatherPill(saved.showWeatherPill)
+          if (typeof saved.showNextDatePill === 'boolean') setShowNextDatePill(saved.showNextDatePill)
+          if (typeof saved.nightDimEnabled === 'boolean') setNightDimEnabled(saved.nightDimEnabled)
+          if (Array.isArray(saved.reunionDates)) {
+            setReunionDates(saved.reunionDates.filter((d): d is string => typeof d === 'string'))
+          }
           if (
             saved.photoTransition === 'fade' ||
             saved.photoTransition === 'slide' ||
@@ -344,6 +403,12 @@ export default function App() {
         alarmSound,
         alarmVolume,
         otherSoundVolume,
+        showPhotoTitle,
+        showPhotoLocation,
+        showPhotoMessage,
+        showWeatherPill,
+        showNextDatePill,
+        nightDimEnabled,
       }),
     }).catch(() => {})
   }, [
@@ -357,6 +422,12 @@ export default function App() {
     alarmSound,
     alarmVolume,
     otherSoundVolume,
+    showPhotoTitle,
+    showPhotoLocation,
+    showPhotoMessage,
+    showWeatherPill,
+    showNextDatePill,
+    nightDimEnabled,
   ])
 
   // Fetch weather periodically
@@ -470,6 +541,10 @@ export default function App() {
           if (data.mqtt) {
             setMqttStatus(data.mqtt)
           }
+          setActiveTimer(data.active_timer ?? null)
+          if (Array.isArray(data.reunion_dates)) {
+            setReunionDates(data.reunion_dates)
+          }
           if (data.active_sound?.url) {
             triggerRemoteSound(data.active_sound)
           }
@@ -491,13 +566,56 @@ export default function App() {
   // Play / stop alarm audio when the active display enters or leaves alarm state
   useEffect(() => {
     if (activeDisplay.type === 'alarm') {
-      playAlarmAudio(alarmSound, { volume: alarmVolume })
+      playAlarmAudio(alarmSound, { volume: alarmVolume, rampSeconds: 15 })
     } else {
       stopAlarmAudio()
     }
     return () => stopAlarmAudio()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDisplay.type, alarmSound])
+
+  // Night dimming: wake for 1 minute on any touch/pointer interaction
+  useEffect(() => {
+    if (!nightDimEnabled && !debugForceNightMode) return
+    const wakeScreen = () => setNightAwakeUntil(Date.now() + 60_000)
+    window.addEventListener('pointerdown', wakeScreen, { passive: true })
+    return () => window.removeEventListener('pointerdown', wakeScreen)
+  }, [nightDimEnabled, debugForceNightMode])
+
+  const handleToggleDebugNightMode = () => {
+    setDebugForceNightMode((prev) => {
+      const next = !prev
+      if (next) {
+        window.requestAnimationFrame(() => setNightAwakeUntil(0))
+      }
+      return next
+    })
+  }
+
+  const startTimer = async (minutes: number) => {
+    try {
+      const res = await fetch('/api/timers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ minutes, label: 'Nap Timer' }),
+      })
+      if (res.ok) {
+        const timer: ActiveTimer = await res.json()
+        setActiveTimer(timer)
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const cancelTimer = async () => {
+    try {
+      await fetch('/api/timers/active', { method: 'DELETE' })
+      setActiveTimer(null)
+    } catch (err) {
+      console.error(err)
+    }
+  }
 
   const toggleAlarm = async (id: string) => {
     try {
@@ -660,6 +778,17 @@ export default function App() {
   })
 
   const hideHomeChrome = isIdle && activePage === 'home' && activeDisplay.type === 'clock'
+  const minutesUntilNextAlarm = getMinutesUntilNextAlarm(alarms, currentTime)
+  const inNightWindow =
+    debugForceNightMode ||
+    (nightDimEnabled &&
+      minutesUntilNextAlarm !== null &&
+      minutesUntilNextAlarm > 0 &&
+      minutesUntilNextAlarm <= 8 * 60)
+  const isNightDimmed =
+    inNightWindow &&
+    activeDisplay.type !== 'alarm' &&
+    currentTime.getTime() >= nightAwakeUntil
 
   return (
     <div
@@ -745,6 +874,14 @@ export default function App() {
           is24Hour={is24Hour}
           nextAlarm={nextAlarm}
           weather={weather}
+          activeTimer={activeTimer}
+          now={currentTime}
+          reunionDates={reunionDates}
+          showPhotoTitle={showPhotoTitle}
+          showPhotoLocation={showPhotoLocation}
+          showPhotoMessage={showPhotoMessage}
+          showWeatherPill={showWeatherPill}
+          showNextDatePill={showNextDatePill}
           onOpenAlarms={() => setActivePage('alarms')}
         />
         <PixelSnowfall
@@ -762,6 +899,10 @@ export default function App() {
           alarms={alarms}
           enabledAlarmsCount={enabledAlarmsCount}
           is24Hour={is24Hour}
+          activeTimer={activeTimer}
+          now={currentTime}
+          onStartTimer={startTimer}
+          onCancelTimer={cancelTimer}
           onToggleAlarm={toggleAlarm}
           onSkipNextAlarm={skipNextAlarm}
           onUpdateAlarmOptions={updateAlarmOptions}
@@ -782,6 +923,12 @@ export default function App() {
           idleBehavior={idleBehavior}
           debugMode={debugMode}
           christmasMode={christmasMode}
+          showPhotoTitle={showPhotoTitle}
+          showPhotoLocation={showPhotoLocation}
+          showPhotoMessage={showPhotoMessage}
+          showWeatherPill={showWeatherPill}
+          showNextDatePill={showNextDatePill}
+          nightDimEnabled={nightDimEnabled}
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
           appVersion={appVersion}
@@ -795,10 +942,23 @@ export default function App() {
           onChangeIdleBehavior={setIdleBehavior}
           onChangeDebugMode={setDebugMode}
           onChangeChristmasMode={setChristmasMode}
+          onChangeShowPhotoTitle={setShowPhotoTitle}
+          onChangeShowPhotoLocation={setShowPhotoLocation}
+          onChangeShowPhotoMessage={setShowPhotoMessage}
+          onChangeShowWeatherPill={setShowWeatherPill}
+          onChangeShowNextDatePill={setShowNextDatePill}
+          onChangeNightDimEnabled={setNightDimEnabled}
+          onReplaySavedMessage={() => setActivePage('home')}
         />
       )}
 
-      {activePage === 'debug' && <DebugPage onTriggerAlarm={triggerDebugAlarm} />}
+      {activePage === 'debug' && (
+        <DebugPage
+          onTriggerAlarm={triggerDebugAlarm}
+          debugNightMode={debugForceNightMode}
+          onToggleDebugNightMode={handleToggleDebugNightMode}
+        />
+      )}
 
       <ActiveOverlays
         activeDisplay={activeDisplay}
@@ -808,6 +968,19 @@ export default function App() {
         onDismissAlarm={dismissAlarm}
         onDismissCommand={dismissCommand}
       />
+
+      {isNightDimmed && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.72)',
+            pointerEvents: 'none',
+            zIndex: 45,
+          }}
+        />
+      )}
     </div>
   )
 }

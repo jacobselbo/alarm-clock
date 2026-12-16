@@ -8,12 +8,36 @@ import {
   CloudSun,
   Moon,
   Sun,
+  Timer,
 } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import alarmAndFramePixelArt from '../assets/pixelart_exports/alarm_and_frame.png'
-import type { Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition, WeatherInfo } from '../types'
-import { formatAlarmTime } from '../utils/time'
+import heartPixelArt from '../assets/pixelart_exports/heart.png'
+import type { ActiveTimer, Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition, WeatherInfo } from '../types'
+import { formatAlarmTime, formatTimerRemaining } from '../utils/time'
 import './PictureFramePage.css'
+
+export const DEFAULT_REUNION_DATES = ['2027-03-15', '2027-04-25']
+
+function getNextReunionLabel(dates: string[], now: Date): string | null {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const parsed = dates
+    .map((raw) => {
+      const [y, m, d] = raw.split('-').map(Number)
+      if (!y || !m || !d) return null
+      return new Date(y, m - 1, d)
+    })
+    .filter((d): d is Date => d !== null && !Number.isNaN(d.getTime()))
+    .sort((a, b) => a.getTime() - b.getTime())
+
+  for (const target of parsed) {
+    const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+    if (diffDays === 0) return 'See you today!'
+    if (diffDays === 1) return '1 day'
+    if (diffDays > 1) return `${diffDays} days`
+  }
+  return null
+}
 
 interface PictureFramePageProps {
   photos: BackgroundPhoto[]
@@ -28,6 +52,14 @@ interface PictureFramePageProps {
   is24Hour: boolean
   nextAlarm: Alarm | null
   weather: WeatherInfo | null
+  activeTimer: ActiveTimer | null
+  now: Date
+  reunionDates: string[]
+  showPhotoTitle: boolean
+  showPhotoLocation: boolean
+  showPhotoMessage: boolean
+  showWeatherPill: boolean
+  showNextDatePill: boolean
   onOpenAlarms: () => void
 }
 
@@ -64,6 +96,14 @@ export function PictureFramePage({
   is24Hour,
   nextAlarm,
   weather,
+  activeTimer,
+  now,
+  reunionDates,
+  showPhotoTitle,
+  showPhotoLocation,
+  showPhotoMessage,
+  showWeatherPill,
+  showNextDatePill,
   onOpenAlarms,
 }: PictureFramePageProps) {
   const [photoIndex, setPhotoIndex] = useState(0)
@@ -86,6 +126,10 @@ export function PictureFramePage({
   const currentPhoto = photos.length > 0 ? photos[photoIndex % photos.length] : null
   const hideAllOverlay = isIdle && idleBehavior === 'photo-only'
   const hideControlsOnly = isIdle && idleBehavior === 'clock-date'
+  const reunionLabel = showNextDatePill
+    ? getNextReunionLabel(reunionDates.length ? reunionDates : DEFAULT_REUNION_DATES, now)
+    : null
+  const timerRemaining = activeTimer ? formatTimerRemaining(activeTimer.ends_at, now) : null
 
   return (
     <main className="picture-frame-page">
@@ -102,20 +146,32 @@ export function PictureFramePage({
       )}
 
       <div className={`picture-frame-meta ${hideAllOverlay || hideControlsOnly ? 'idle-hidden' : ''}`}>
-        {currentPhoto?.caption && (
+        {showPhotoTitle && currentPhoto?.caption && (
           <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.caption}</span>
         )}
-        {currentPhoto?.location && (
+        {showPhotoLocation && currentPhoto?.location && (
           <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.location}</span>
         )}
-        {currentPhoto?.message && (
+        {showPhotoMessage && currentPhoto?.message && (
           <span className="picture-frame-caption pixel-frame-sm">{currentPhoto.message}</span>
         )}
-        {weather?.available && weather.temperature !== null && (
+        {showWeatherPill && weather?.available && weather.temperature !== null && (
           <span className="picture-frame-alarm pixel-frame-sm">
             <WeatherIcon weather={weather} />
             {weather.temperature}
             {weather.unit}
+          </span>
+        )}
+        {reunionLabel && (
+          <span className="picture-frame-alarm pixel-frame-sm">
+            <img src={heartPixelArt} alt="" className="pixel-art" width={16} height={16} />
+            {reunionLabel}
+          </span>
+        )}
+        {timerRemaining && (
+          <span className="picture-frame-alarm pixel-frame-sm">
+            <Timer size={16} />
+            {timerRemaining}
           </span>
         )}
         {nextAlarm && (

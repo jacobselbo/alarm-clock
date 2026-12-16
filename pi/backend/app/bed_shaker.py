@@ -3,6 +3,7 @@ import logging
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +16,7 @@ DEFAULT_GPIO_PIN = 12
 PWM_PERIOD_NS = 1_000_000  # 1 kHz hardware PWM
 PULSE_ON_SECONDS = 0.8
 PULSE_OFF_SECONDS = 0.4
+RAMP_SECONDS = 15.0
 
 
 def _env_float(name: str, default: float) -> float:
@@ -84,8 +86,8 @@ class BedShakerController:
                 continue
         return None
 
-    def _write_output(self, on: bool) -> None:
-        duty = self.duty_cycle if on else 0.0
+    def _write_output(self, on: bool, scale: float = 1.0) -> None:
+        duty = (self.duty_cycle * max(0.0, min(1.0, scale))) if on else 0.0
         if self._pwm_dir is not None:
             try:
                 duty_ns = int(PWM_PERIOD_NS * duty)
@@ -107,15 +109,25 @@ class BedShakerController:
                 logger.warning("Failed to set GPIO %d via pinctrl: %s", self.gpio_pin, exc)
 
     async def _pulse_loop(self) -> None:
+        started_at = time.monotonic()
         try:
+            # Brief 2s head start for gentle audio ramp before shaking begins
+            await asyncio.sleep(2.0)
             while self._active:
-                self._write_output(True)
-                await asyncio.sleep(PULSE_ON_SECONDS)
+                elapsed = max(0.0, time.monotonic() - started_at - 2.0)
+                progress = min(1.0, elapsed / RAMP_SECONDS)
+                # Ramp PWM intensity from 35% -> 100%, and digital pulse duty from gentle -> full
+                pwm_scale = 0.35 + 0.65 * progress
+                on_time = 0.25 + (PULSE_ON_SECONDS - 0.25) * progress
+                off_time = 0.9 - (0.9 - PULSE_OFF_SECONDS) * progress
+
+                self._write_output(True, scale=pwm_scale)
+                await asyncio.sleep(on_time)
                 if not self._active:
                     break
                 if self.pulse_enabled:
                     self._write_output(False)
-                    await asyncio.sleep(PULSE_OFF_SECONDS)
+                    await asyncio.sleep(off_time)
         except asyncio.CancelledError:
             pass
         finally:

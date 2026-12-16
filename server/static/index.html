@@ -376,6 +376,12 @@
       </div>
     </header>
 
+    <section class="card" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+      <label for="reunion-dates-input" style="font-weight: 600;">Reunion Dates (YYYY-MM-DD, comma-separated):</label>
+      <input type="text" id="reunion-dates-input" value="2027-03-15, 2027-04-25" style="flex: 1; min-width: 220px;" />
+      <button type="button" id="reunion-dates-btn">Update Pi Dates</button>
+    </section>
+
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <main>
@@ -932,6 +938,23 @@
         const out = await res.json();
         if (!res.ok) throw new Error(out.detail || "Dismiss failed");
         showToast("Dismiss command published to " + out.topic);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("reunion-dates-btn").addEventListener("click", async () => {
+      const raw = document.getElementById("reunion-dates-input").value || "";
+      const dates = raw.split(",").map((s) => s.trim()).filter(Boolean);
+      try {
+        const res = await fetch("/api/commands/reunion-dates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dates }),
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.detail || "Failed to update reunion dates");
+        showToast("Reunion dates published to " + out.topic);
       } catch (err) {
         showToast(err.message, true);
       }

@@ -104,6 +104,10 @@ class SoundPayload(BaseModel):
     mode: Literal["play_now", "after_next_alarm"] = "play_now"
 
 
+class ReunionDatesPayload(BaseModel):
+    dates: list[str]
+
+
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(STATIC_DIR / "index.html")
@@ -256,6 +260,15 @@ def send_sound(body: SoundPayload):
 @app.post("/api/commands/dismiss")
 def dismiss_display():
     return _publish_command("dismiss", {"type": "dismiss"})
+
+
+@app.post("/api/commands/reunion-dates")
+def set_reunion_dates(body: ReunionDatesPayload):
+    cleaned = [d.strip() for d in body.dates if d.strip()]
+    return _publish_command(
+        "reunion-dates",
+        {"type": "reunion_dates", "dates": cleaned},
+    )
 
 
 @app.get("/api/s3/objects")
