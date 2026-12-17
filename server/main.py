@@ -206,6 +206,47 @@ def get_pi_status():
         return {"reachable": False, "source": "mqtt_retained", "error": str(exc)}
 
 
+@app.get("/api/pi/heart")
+def get_pi_heart():
+    pi_url = os.getenv("PI_URL", "").strip().rstrip("/")
+    if pi_url:
+        try:
+            import urllib.request
+
+            with urllib.request.urlopen(f"{pi_url}/api/heart", timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return {"reachable": True, "source": "http", "heart": data}
+        except Exception as exc:
+            return {"reachable": False, "source": "http", "error": str(exc)}
+
+    topic = f"{AWS_MQTT_TOPIC_PREFIX}/heart"
+    try:
+        resp = _get_iot().get_retained_message(topic=topic)
+        raw_payload = resp.get("payload", b"")
+        if isinstance(raw_payload, (bytes, bytearray)):
+            raw_payload = raw_payload.decode("utf-8")
+        data = json.loads(raw_payload) if raw_payload else None
+        return {
+            "reachable": data is not None,
+            "source": "mqtt_retained",
+            "topic": topic,
+            "last_modified": resp.get("lastModifiedTime"),
+            "heart": data,
+        }
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code == "ResourceNotFoundException":
+            return {
+                "reachable": False,
+                "source": "mqtt_retained",
+                "topic": topic,
+                "heart": None,
+            }
+        return {"reachable": False, "source": "mqtt_retained", "error": str(exc)}
+    except Exception as exc:
+        return {"reachable": False, "source": "mqtt_retained", "error": str(exc)}
+
+
 @app.post("/api/commands/message")
 def send_message(body: MessagePayload):
     text = (body.text or "").strip() or None

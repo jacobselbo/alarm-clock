@@ -27,14 +27,19 @@ import type {
 import {
   ALARM_SOUNDS,
   DEFAULT_ALARM_SOUND,
+  DEFAULT_SOUND_MACHINE_SOUND,
   RANDOM_ALARM_SOUND,
+  SOUND_MACHINE_SOUNDS,
   playAlarmAudio,
   playRemoteSound,
+  playSoundMachineAudio,
   setAlarmAudioVolume,
   setRemoteSoundVolume,
+  setSoundMachineVolume,
   stopAlarmAudio,
+  stopSoundMachineAudio,
 } from './utils/audio'
-import { getMinutesUntilNextAlarm, getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
+import { getNextUpcomingAlarm, readStoredBoolean } from './utils/time'
 import './App.css'
 
 type PageView = 'home' | 'alarms' | 'settings' | 'saved-messages' | 'debug'
@@ -103,6 +108,18 @@ function readStoredAlarmSound(): string {
   }
 }
 
+function readStoredSoundMachineSound(): string {
+  try {
+    const raw = localStorage.getItem('alarmClock.soundMachineSound')
+    if (raw && raw in SOUND_MACHINE_SOUNDS) {
+      return raw
+    }
+    return DEFAULT_SOUND_MACHINE_SOUND
+  } catch {
+    return DEFAULT_SOUND_MACHINE_SOUND
+  }
+}
+
 function readStoredVolumeLevel(key: string): VolumeLevel {
   try {
     const raw = Number(localStorage.getItem(key))
@@ -127,6 +144,7 @@ export default function App() {
   const [activeTimer, setActiveTimer] = useState<ActiveTimer | null>(null)
   const [reunionDates, setReunionDates] = useState<string[]>(DEFAULT_REUNION_DATES)
   const [nightAwakeUntil, setNightAwakeUntil] = useState<number>(0)
+  const [isNightModeActive, setIsNightModeActive] = useState(false)
   const [debugForceNightMode, setDebugForceNightMode] = useState(false)
 
   const [activePage, setActivePage] = useState<PageView>('home')
@@ -155,6 +173,12 @@ export default function App() {
   )
   const [nightDimEnabled, setNightDimEnabled] = useState(() =>
     readStoredBoolean('alarmClock.nightDimEnabled', true)
+  )
+  const [soundMachineEnabled, setSoundMachineEnabled] = useState(() =>
+    readStoredBoolean('alarmClock.soundMachineEnabled', false)
+  )
+  const [soundMachineSound, setSoundMachineSound] = useState<string>(() =>
+    readStoredSoundMachineSound()
   )
   const [photoTransition, setPhotoTransition] = useState<PhotoTransition>(() =>
     readStoredPhotoTransition()
@@ -211,6 +235,8 @@ export default function App() {
       localStorage.setItem('alarmClock.showWeatherPill', String(showWeatherPill))
       localStorage.setItem('alarmClock.showNextDatePill', String(showNextDatePill))
       localStorage.setItem('alarmClock.nightDimEnabled', String(nightDimEnabled))
+      localStorage.setItem('alarmClock.soundMachineEnabled', String(soundMachineEnabled))
+      localStorage.setItem('alarmClock.soundMachineSound', soundMachineSound)
     } catch {
       // Ignore storage errors in restricted environments
     }
@@ -221,6 +247,8 @@ export default function App() {
     showWeatherPill,
     showNextDatePill,
     nightDimEnabled,
+    soundMachineEnabled,
+    soundMachineSound,
   ])
 
   useEffect(() => {
@@ -275,6 +303,7 @@ export default function App() {
   useEffect(() => {
     otherSoundVolumeRef.current = otherSoundVolume
     setRemoteSoundVolume(otherSoundVolume)
+    setSoundMachineVolume(otherSoundVolume)
     try {
       localStorage.setItem('alarmClock.otherSoundVolume', String(otherSoundVolume))
     } catch {
@@ -310,6 +339,8 @@ export default function App() {
               showWeatherPill,
               showNextDatePill,
               nightDimEnabled,
+              soundMachineEnabled,
+              soundMachineSound,
               reunionDates,
             }),
           }).catch(() => {})
@@ -323,6 +354,12 @@ export default function App() {
           if (typeof saved.showWeatherPill === 'boolean') setShowWeatherPill(saved.showWeatherPill)
           if (typeof saved.showNextDatePill === 'boolean') setShowNextDatePill(saved.showNextDatePill)
           if (typeof saved.nightDimEnabled === 'boolean') setNightDimEnabled(saved.nightDimEnabled)
+          if (typeof saved.soundMachineEnabled === 'boolean') {
+            setSoundMachineEnabled(saved.soundMachineEnabled)
+          }
+          if (typeof saved.soundMachineSound === 'string' && saved.soundMachineSound in SOUND_MACHINE_SOUNDS) {
+            setSoundMachineSound(saved.soundMachineSound)
+          }
           if (Array.isArray(saved.reunionDates)) {
             setReunionDates(saved.reunionDates.filter((d): d is string => typeof d === 'string'))
           }
@@ -410,6 +447,8 @@ export default function App() {
         showWeatherPill,
         showNextDatePill,
         nightDimEnabled,
+        soundMachineEnabled,
+        soundMachineSound,
       }),
     }).catch(() => {})
   }, [
@@ -429,6 +468,8 @@ export default function App() {
     showWeatherPill,
     showNextDatePill,
     nightDimEnabled,
+    soundMachineEnabled,
+    soundMachineSound,
   ])
 
   // Fetch weather periodically
@@ -567,6 +608,7 @@ export default function App() {
   // Play / stop alarm audio when the active display enters or leaves alarm state
   useEffect(() => {
     if (activeDisplay.type === 'alarm') {
+      setIsNightModeActive(false)
       playAlarmAudio(alarmSound, { volume: alarmVolume, rampSeconds: 15 })
     } else {
       stopAlarmAudio()
@@ -575,13 +617,39 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDisplay.type, alarmSound])
 
-  // Night dimming: wake for 1 minute on any touch/pointer interaction
+  // Play / stop sound machine during night mode when enabled
+  const inNightWindow =
+    debugForceNightMode || (nightDimEnabled && isNightModeActive)
+  const shouldPlaySoundMachine =
+    inNightWindow && soundMachineEnabled && activeDisplay.type !== 'alarm'
+
   useEffect(() => {
-    if (!nightDimEnabled && !debugForceNightMode) return
+    if (shouldPlaySoundMachine) {
+      playSoundMachineAudio(soundMachineSound, { volume: otherSoundVolumeRef.current })
+    } else {
+      stopSoundMachineAudio()
+    }
+    return () => stopSoundMachineAudio()
+  }, [shouldPlaySoundMachine, soundMachineSound])
+
+  // Night dimming: wake to 50% brightness for 1 minute on any touch/pointer interaction
+  useEffect(() => {
+    if (!inNightWindow) return
     const wakeScreen = () => setNightAwakeUntil(Date.now() + 60_000)
     window.addEventListener('pointerdown', wakeScreen, { passive: true })
     return () => window.removeEventListener('pointerdown', wakeScreen)
-  }, [nightDimEnabled, debugForceNightMode])
+  }, [inNightWindow])
+
+  const handleToggleNightMode = () => {
+    setIsNightModeActive((prev) => {
+      const next = !prev
+      if (next) {
+        setActivePage('home')
+        window.requestAnimationFrame(() => setNightAwakeUntil(0))
+      }
+      return next
+    })
+  }
 
   const handleToggleDebugNightMode = () => {
     setDebugForceNightMode((prev) => {
@@ -786,17 +854,9 @@ export default function App() {
   })
 
   const hideHomeChrome = isIdle && activePage === 'home' && activeDisplay.type === 'clock'
-  const minutesUntilNextAlarm = getMinutesUntilNextAlarm(alarms, currentTime)
-  const inNightWindow =
-    debugForceNightMode ||
-    (nightDimEnabled &&
-      minutesUntilNextAlarm !== null &&
-      minutesUntilNextAlarm > 0 &&
-      minutesUntilNextAlarm <= 8 * 60)
-  const isNightDimmed =
-    inNightWindow &&
-    activeDisplay.type !== 'alarm' &&
-    currentTime.getTime() >= nightAwakeUntil
+  const isNightModeVisible = inNightWindow && activeDisplay.type !== 'alarm'
+  const isNightDimmed = isNightModeVisible && currentTime.getTime() >= nightAwakeUntil
+  const isNightAwakeDimmed = isNightModeVisible && currentTime.getTime() < nightAwakeUntil
 
   return (
     <div
@@ -924,6 +984,9 @@ export default function App() {
           is24Hour={is24Hour}
           activeTimer={activeTimer}
           now={currentTime}
+          nightDimEnabled={nightDimEnabled}
+          isNightModeActive={isNightModeActive}
+          onToggleNightMode={handleToggleNightMode}
           onStartTimer={startTimer}
           onCancelTimer={cancelTimer}
           onToggleAlarm={toggleAlarm}
@@ -952,6 +1015,8 @@ export default function App() {
           showWeatherPill={showWeatherPill}
           showNextDatePill={showNextDatePill}
           nightDimEnabled={nightDimEnabled}
+          soundMachineEnabled={soundMachineEnabled}
+          soundMachineSound={soundMachineSound}
           isBackendConnected={isBackendConnected}
           mqttStatus={mqttStatus}
           appVersion={appVersion}
@@ -971,6 +1036,8 @@ export default function App() {
           onChangeShowWeatherPill={setShowWeatherPill}
           onChangeShowNextDatePill={setShowNextDatePill}
           onChangeNightDimEnabled={setNightDimEnabled}
+          onChangeSoundMachineEnabled={setSoundMachineEnabled}
+          onChangeSoundMachineSound={setSoundMachineSound}
         />
       )}
 
@@ -1003,6 +1070,19 @@ export default function App() {
             inset: 0,
             background: '#000000',
             pointerEvents: 'auto',
+            zIndex: 55,
+          }}
+        />
+      )}
+
+      {isNightAwakeDimmed && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.5)',
+            pointerEvents: 'none',
             zIndex: 55,
           }}
         />

@@ -30,7 +30,14 @@ import { DropdownSelect } from '../components/DropdownSelect'
 import { PageHeader } from '../components/PageHeader'
 import { SegmentedControl, type SegmentedOption } from '../components/SegmentedControl'
 import { VirtualKeyboard } from '../components/VirtualKeyboard'
-import { ALARM_SOUND_OPTIONS, playAlarmAudio, stopAlarmAudio } from '../utils/audio'
+import {
+  ALARM_SOUND_OPTIONS,
+  SOUND_MACHINE_OPTIONS,
+  playAlarmAudio,
+  playSoundMachineAudio,
+  stopAlarmAudio,
+  stopSoundMachineAudio,
+} from '../utils/audio'
 import type {
   IdleBehavior,
   IdleTimeoutSeconds,
@@ -144,6 +151,8 @@ interface SettingsPageProps {
   showWeatherPill: boolean
   showNextDatePill: boolean
   nightDimEnabled: boolean
+  soundMachineEnabled: boolean
+  soundMachineSound: string
   isBackendConnected: boolean
   mqttStatus: MqttStatus
   appVersion: string | null
@@ -163,6 +172,8 @@ interface SettingsPageProps {
   onChangeShowWeatherPill: (enabled: boolean) => void
   onChangeShowNextDatePill: (enabled: boolean) => void
   onChangeNightDimEnabled: (enabled: boolean) => void
+  onChangeSoundMachineEnabled: (enabled: boolean) => void
+  onChangeSoundMachineSound: (sound: string) => void
 }
 
 function getMqttStatusDisplay(mqttStatus: MqttStatus): {
@@ -220,6 +231,8 @@ export const SettingsPage = memo(function SettingsPage({
   showWeatherPill,
   showNextDatePill,
   nightDimEnabled,
+  soundMachineEnabled,
+  soundMachineSound,
   isBackendConnected,
   mqttStatus,
   appVersion,
@@ -239,8 +252,11 @@ export const SettingsPage = memo(function SettingsPage({
   onChangeShowWeatherPill,
   onChangeShowNextDatePill,
   onChangeNightDimEnabled,
+  onChangeSoundMachineEnabled,
+  onChangeSoundMachineSound,
 }: SettingsPageProps) {
   const [isTestingSound, setIsTestingSound] = useState(false)
+  const [isTestingSoundMachine, setIsTestingSoundMachine] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [updateFeedback, setUpdateFeedback] = useState<string | null>(null)
   const [confirmReboot, setConfirmReboot] = useState(false)
@@ -263,6 +279,7 @@ export const SettingsPage = memo(function SettingsPage({
   useEffect(() => {
     return () => {
       stopAlarmAudio()
+      stopSoundMachineAudio()
     }
   }, [])
 
@@ -349,6 +366,27 @@ export const SettingsPage = memo(function SettingsPage({
       setIsTestingSound(false)
     }
     onChangeAlarmSound(nextSound)
+  }
+
+  const handleToggleTestSoundMachine = () => {
+    if (isTestingSoundMachine) {
+      stopSoundMachineAudio()
+      setIsTestingSoundMachine(false)
+      return
+    }
+    setIsTestingSoundMachine(true)
+    playSoundMachineAudio(soundMachineSound, {
+      volume: otherSoundVolume,
+    })
+  }
+
+  const handleSelectSoundMachineSound = (nextSound: string) => {
+    onChangeSoundMachineSound(nextSound)
+    if (isTestingSoundMachine) {
+      playSoundMachineAudio(nextSound, {
+        volume: otherSoundVolume,
+      })
+    }
   }
 
   const handleCheckUpdate = async () => {
@@ -500,6 +538,48 @@ export const SettingsPage = memo(function SettingsPage({
             <div className="setting-label-group">
               <Volume2 size={28} className="setting-icon" />
               <div>
+                <span className="setting-title">Sound Machine Sound</span>
+                <p className="setting-subtitle">Choose which ambient sound plays in night mode</p>
+              </div>
+            </div>
+            <div className="setting-sound-controls">
+              <DropdownSelect
+                options={SOUND_MACHINE_OPTIONS}
+                value={soundMachineSound}
+                onChange={handleSelectSoundMachineSound}
+                ariaLabel="Sound Machine Sound"
+              />
+              <button
+                type="button"
+                className={`setting-test-btn ${isTestingSoundMachine ? 'playing' : ''}`}
+                onClick={handleToggleTestSoundMachine}
+                aria-label={isTestingSoundMachine ? 'Stop test sound machine' : 'Test sound machine'}
+              >
+                {isTestingSoundMachine ? <Square size={18} /> : <Play size={18} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Moon size={28} className="setting-icon" />
+              <div>
+                <span className="setting-title">Sound Machine</span>
+                <p className="setting-subtitle">Play repeating ambient sound during night mode</p>
+              </div>
+            </div>
+            <SegmentedControl
+              options={DEBUG_MODE_OPTIONS}
+              value={soundMachineEnabled ? 'on' : 'off'}
+              onChange={(val) => onChangeSoundMachineEnabled(val === 'on')}
+              ariaLabel="Sound Machine"
+            />
+          </div>
+
+          <div className="setting-row-inline">
+            <div className="setting-label-group">
+              <Volume2 size={28} className="setting-icon" />
+              <div>
                 <span className="setting-title">Alarm Volume</span>
                 <p className="setting-subtitle">Volume level for ringing alarms</p>
               </div>
@@ -604,7 +684,7 @@ export const SettingsPage = memo(function SettingsPage({
               <Moon size={28} className="setting-icon" />
               <div>
                 <span className="setting-title">Night Dimming</span>
-                <p className="setting-subtitle">Dim screen 8h before next alarm (tap wakes 1m)</p>
+                <p className="setting-subtitle">Dim screen in night mode (tap wakes to 50%)</p>
               </div>
             </div>
             <SegmentedControl

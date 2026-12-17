@@ -406,6 +406,7 @@
             <div id="pi-status-body" style="font-size: 0.85rem; color: var(--muted); line-height: 1.6;">
               Checking Pi status...
             </div>
+            <div id="pi-heart-body" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(244, 114, 182, 0.14); border: 1px solid rgba(244, 114, 182, 0.35); color: #fbcfe8; font-size: 0.88rem; font-weight: 600;"></div>
           </div>
 
           <div class="card">
@@ -667,6 +668,23 @@
           `<div style="font-size: 0.76rem; opacity: 0.8; margin-top: 4px;">Source: ${data.source}</div>`;
       } catch (err) {
         el.textContent = "Failed to load Pi status: " + err.message;
+      }
+    }
+
+    async function loadPiHeart() {
+      const el = document.getElementById("pi-heart-body");
+      try {
+        const res = await fetch("/api/pi/heart");
+        const data = await res.json();
+        const msg = data?.heart?.message;
+        if (msg) {
+          el.textContent = "♥ " + msg;
+          el.style.display = "block";
+        } else {
+          el.style.display = "none";
+        }
+      } catch {
+        // Keep existing display if heart check fails transiently
       }
     }
 
@@ -1147,11 +1165,16 @@
       }
     });
 
-    document.getElementById("refresh-pi-status-btn").addEventListener("click", loadPiStatus);
+    document.getElementById("refresh-pi-status-btn").addEventListener("click", () => {
+      loadPiStatus();
+      loadPiHeart();
+    });
 
     loadStatus();
     loadPiStatus();
+    loadPiHeart();
     loadS3Objects();
+    setInterval(loadPiHeart, 15000);
   </script>
 </body>
 </html>

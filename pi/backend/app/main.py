@@ -13,7 +13,7 @@ load_dotenv()
 from app.bed_shaker import cleanup_bed_shaker
 from app.database import init_db
 from app.mqtt_client import publish_pi_status, start_mqtt_client, stop_mqtt_client
-from app.routers import alarms, commands, messages, photos, s3_media, settings, status, timers, weather, wifi
+from app.routers import alarms, commands, heart, messages, photos, s3_media, settings, status, timers, weather, wifi
 from app.s3_client import sync_background_photos
 from app.state import alarm_checker_loop
 
@@ -74,6 +74,7 @@ app.add_middleware(
 
 # Register route modules
 app.include_router(status.router)
+app.include_router(heart.router)
 app.include_router(alarms.router)
 app.include_router(commands.router)
 app.include_router(messages.router)

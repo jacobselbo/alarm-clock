@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { CalendarOff, Plus, Puzzle, Timer, Trash2, Vibrate, X } from 'lucide-react'
+import { CalendarOff, Moon, Plus, Puzzle, Timer, Trash2, Vibrate, X } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import { PageHeader } from '../components/PageHeader'
 import { TimeSelector } from '../components/TimeSelector'
@@ -14,6 +14,9 @@ interface AlarmsPageProps {
   is24Hour: boolean
   activeTimer: ActiveTimer | null
   now: Date
+  nightDimEnabled: boolean
+  isNightModeActive: boolean
+  onToggleNightMode: () => void
   onStartTimer: (minutes: number) => void
   onCancelTimer: () => void
   onToggleAlarm: (id: string) => void
@@ -38,6 +41,9 @@ export function AlarmsPage({
   is24Hour,
   activeTimer,
   now,
+  nightDimEnabled,
+  isNightModeActive,
+  onToggleNightMode,
   onStartTimer,
   onCancelTimer,
   onToggleAlarm,
@@ -275,6 +281,20 @@ export function AlarmsPage({
               ))}
             </div>
           )}
+        </section>
+        <section className="page-card pixel-frame">
+          <h2 className="section-heading">Night Mode</h2>
+          <div className="alarm-option-chips" style={{ marginTop: 0 }}>
+            <button
+              type="button"
+              className={`chip-btn chip-btn-lg ${isNightModeActive ? 'active' : ''}`}
+              disabled={!nightDimEnabled && !isNightModeActive}
+              onClick={onToggleNightMode}
+            >
+              <Moon size={18} />
+              <span>{isNightModeActive ? 'Exit Night Mode' : 'Start Night Mode'}</span>
+            </button>
+          </div>
         </section>
         </div>
       </div>

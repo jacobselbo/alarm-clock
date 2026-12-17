@@ -214,3 +214,17 @@ def publish_pi_status() -> None:
         _mqtt_client.publish(f"{topic_prefix}/status", serialized, qos=1, retain=True)
     except Exception as exc:
         logger.debug("Failed to publish Pi status to MQTT: %s", exc)
+
+
+def publish_heart_message(message: str, sent_at: str) -> bool:
+    """Publish a heart message to `{topic_prefix}/heart` for server/."""
+    if _mqtt_client is None or not _mqtt_status.connected:
+        return False
+    try:
+        topic_prefix = os.getenv("AWS_MQTT_TOPIC_PREFIX", "alarm-clock").strip().strip("/")
+        payload = json.dumps({"message": message, "sent_at": sent_at})
+        info = _mqtt_client.publish(f"{topic_prefix}/heart", payload, qos=1, retain=True)
+        return info.rc == mqtt.MQTT_ERR_SUCCESS
+    except Exception as exc:
+        logger.warning("Failed to publish heart message to MQTT: %s", exc)
+        return False

@@ -1,18 +1,13 @@
 import { useEffect, useState } from 'react'
-import {
-  Cloud,
-  CloudFog,
-  CloudLightning,
-  CloudRain,
-  CloudSnow,
-  CloudSun,
-  Moon,
-  Sun,
-  Timer,
-} from 'lucide-react'
+import { Timer } from 'lucide-react'
 import alarmPixelArt from '../assets/pixelart_exports/alarm.png'
 import alarmAndFramePixelArt from '../assets/pixelart_exports/alarm_and_frame.png'
+import cloudsPixelArt from '../assets/pixelart_exports/clouds.png'
 import heartPixelArt from '../assets/pixelart_exports/heart.png'
+import moonPixelArt from '../assets/pixelart_exports/moon.png'
+import rainPixelArt from '../assets/pixelart_exports/rain.png'
+import snowPixelArt from '../assets/pixelart_exports/snow.png'
+import sunPixelArt from '../assets/pixelart_exports/sun.png'
 import type { ActiveTimer, Alarm, BackgroundPhoto, IdleBehavior, PhotoTransition, WeatherInfo } from '../types'
 import { formatAlarmTime, formatTimerRemaining } from '../utils/time'
 import './PictureFramePage.css'
@@ -66,20 +61,21 @@ interface PictureFramePageProps {
 function WeatherIcon({ weather }: { weather: WeatherInfo }) {
   switch (weather.condition) {
     case 'sunny':
-      return weather.is_day ? <Sun size={16} /> : <Moon size={16} />
-    case 'partly-cloudy':
-      return <CloudSun size={16} />
-    case 'fog':
-      return <CloudFog size={16} />
+      return weather.is_day ? (
+        <img src={sunPixelArt} alt="" className="pixel-art" width={16} height={16} />
+      ) : (
+        <img src={moonPixelArt} alt="" className="pixel-art" width={16} height={16} />
+      )
     case 'raining':
-      return <CloudRain size={16} />
     case 'storm':
-      return <CloudLightning size={16} />
+      return <img src={rainPixelArt} alt="" className="pixel-art" width={16} height={16} />
     case 'snowing':
-      return <CloudSnow size={16} />
+      return <img src={snowPixelArt} alt="" className="pixel-art" width={16} height={16} />
+    case 'partly-cloudy':
+    case 'fog':
     case 'cloudy':
     default:
-      return <Cloud size={16} />
+      return <img src={cloudsPixelArt} alt="" className="pixel-art" width={16} height={16} />
   }
 }
 
