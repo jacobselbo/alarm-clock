@@ -467,535 +467,537 @@ export const SettingsPage = memo(function SettingsPage({
   }
 
   return (
-    <main className="subpage-container">
-      <PageHeader
-        title="Settings"
-        subtitle="Display, picture frame, timeout, and system status"
-      />
+    <>
+      <main className="subpage-container">
+        <PageHeader
+          title="Settings"
+          subtitle="Display, picture frame, timeout, and system status"
+        />
 
-      <div className="settings-groups">
-        <section className="page-card pixel-frame settings-group-card">
-          <h2 className="settings-group-heading">Display</h2>
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Clock size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Clock Format</span>
-                <p className="setting-subtitle">Choose 12-hour or 24-hour time display</p>
+        <div className="settings-groups">
+          <section className="page-card pixel-frame settings-group-card">
+            <h2 className="settings-group-heading">Display</h2>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Clock size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Clock Format</span>
+                  <p className="setting-subtitle">Choose 12-hour or 24-hour time display</p>
+                </div>
               </div>
-            </div>
-            <SegmentedControl
-              options={CLOCK_FORMAT_OPTIONS}
-              value={is24Hour ? '24h' : '12h'}
-              onChange={(val) => onChange24Hour(val === '24h')}
-              ariaLabel="Clock Format"
-            />
-          </div>
-
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Snowflake size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Christmas</span>
-                <p className="setting-subtitle">Pixel snowfall and snow buildup on the clock</p>
-              </div>
-            </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={christmasMode ? 'on' : 'off'}
-              onChange={(val) => onChangeChristmasMode(val === 'on')}
-              ariaLabel="Christmas Mode"
-            />
-          </div>
-
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Volume2 size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Alarm Sound</span>
-                <p className="setting-subtitle">Choose which sound plays when an alarm rings</p>
-              </div>
-            </div>
-            <div className="setting-sound-controls">
-              <DropdownSelect
-                options={ALARM_SOUND_OPTIONS}
-                value={alarmSound}
-                onChange={handleSelectSound}
-                ariaLabel="Alarm Sound"
+              <SegmentedControl
+                options={CLOCK_FORMAT_OPTIONS}
+                value={is24Hour ? '24h' : '12h'}
+                onChange={(val) => onChange24Hour(val === '24h')}
+                ariaLabel="Clock Format"
               />
-              <button
-                type="button"
-                className={`setting-test-btn ${isTestingSound ? 'playing' : ''}`}
-                onClick={handleToggleTestSound}
-                aria-label={isTestingSound ? 'Stop test sound' : 'Test alarm sound'}
-              >
-                {isTestingSound ? <Square size={18} /> : <Play size={18} />}
-              </button>
             </div>
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Volume2 size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Sound Machine Sound</span>
-                <p className="setting-subtitle">Choose which ambient sound plays in night mode</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Snowflake size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Christmas</span>
+                  <p className="setting-subtitle">Pixel snowfall and snow buildup on the clock</p>
+                </div>
               </div>
-            </div>
-            <div className="setting-sound-controls">
-              <DropdownSelect
-                options={SOUND_MACHINE_OPTIONS}
-                value={soundMachineSound}
-                onChange={handleSelectSoundMachineSound}
-                ariaLabel="Sound Machine Sound"
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={christmasMode ? 'on' : 'off'}
+                onChange={(val) => onChangeChristmasMode(val === 'on')}
+                ariaLabel="Christmas Mode"
               />
-              <button
-                type="button"
-                className={`setting-test-btn ${isTestingSoundMachine ? 'playing' : ''}`}
-                onClick={handleToggleTestSoundMachine}
-                aria-label={isTestingSoundMachine ? 'Stop test sound machine' : 'Test sound machine'}
-              >
-                {isTestingSoundMachine ? <Square size={18} /> : <Play size={18} />}
-              </button>
             </div>
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Moon size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Sound Machine</span>
-                <p className="setting-subtitle">Play repeating ambient sound during night mode</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Volume2 size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Alarm Sound</span>
+                  <p className="setting-subtitle">Choose which sound plays when an alarm rings</p>
+                </div>
+              </div>
+              <div className="setting-sound-controls">
+                <DropdownSelect
+                  options={ALARM_SOUND_OPTIONS}
+                  value={alarmSound}
+                  onChange={handleSelectSound}
+                  ariaLabel="Alarm Sound"
+                />
+                <button
+                  type="button"
+                  className={`setting-test-btn ${isTestingSound ? 'playing' : ''}`}
+                  onClick={handleToggleTestSound}
+                  aria-label={isTestingSound ? 'Stop test sound' : 'Test alarm sound'}
+                >
+                  {isTestingSound ? <Square size={18} /> : <Play size={18} />}
+                </button>
               </div>
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={soundMachineEnabled ? 'on' : 'off'}
-              onChange={(val) => onChangeSoundMachineEnabled(val === 'on')}
-              ariaLabel="Sound Machine"
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Volume2 size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Alarm Volume</span>
-                <p className="setting-subtitle">Volume level for ringing alarms</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Volume2 size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Sound Machine Sound</span>
+                  <p className="setting-subtitle">Choose which ambient sound plays in night mode</p>
+                </div>
+              </div>
+              <div className="setting-sound-controls">
+                <DropdownSelect
+                  options={SOUND_MACHINE_OPTIONS}
+                  value={soundMachineSound}
+                  onChange={handleSelectSoundMachineSound}
+                  ariaLabel="Sound Machine Sound"
+                />
+                <button
+                  type="button"
+                  className={`setting-test-btn ${isTestingSoundMachine ? 'playing' : ''}`}
+                  onClick={handleToggleTestSoundMachine}
+                  aria-label={isTestingSoundMachine ? 'Stop test sound machine' : 'Test sound machine'}
+                >
+                  {isTestingSoundMachine ? <Square size={18} /> : <Play size={18} />}
+                </button>
               </div>
             </div>
-            <VolumeMeterControl
-              value={alarmVolume}
-              onChange={onChangeAlarmVolume}
-              ariaLabel="Alarm Volume"
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Volume2 size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Other Sound Volume</span>
-                <p className="setting-subtitle">Volume level for sounds that are not alarms</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Moon size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Sound Machine</span>
+                  <p className="setting-subtitle">Play repeating ambient sound during night mode</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={soundMachineEnabled ? 'on' : 'off'}
+                onChange={(val) => onChangeSoundMachineEnabled(val === 'on')}
+                ariaLabel="Sound Machine"
+              />
             </div>
-            <VolumeMeterControl
-              value={otherSoundVolume}
-              onChange={onChangeOtherSoundVolume}
-              ariaLabel="Other Sound Volume"
-            />
-          </div>
-        </section>
 
-        <section className="page-card pixel-frame settings-group-card">
-          <h2 className="settings-group-heading">Picture Frame</h2>
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <ImageIcon size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Photo Transition</span>
-                <p className="setting-subtitle">Animation between picture-frame photos</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Volume2 size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Alarm Volume</span>
+                  <p className="setting-subtitle">Volume level for ringing alarms</p>
+                </div>
               </div>
+              <VolumeMeterControl
+                value={alarmVolume}
+                onChange={onChangeAlarmVolume}
+                ariaLabel="Alarm Volume"
+              />
             </div>
-            <SegmentedControl
-              options={TRANSITION_OPTIONS}
-              value={photoTransition}
-              onChange={onChangePhotoTransition}
-              ariaLabel="Background Photo Transition"
-              compact
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Timer size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Photo Timing</span>
-                <p className="setting-subtitle">How long each background photo stays on screen</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Volume2 size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Other Sound Volume</span>
+                  <p className="setting-subtitle">Volume level for sounds that are not alarms</p>
+                </div>
               </div>
+              <VolumeMeterControl
+                value={otherSoundVolume}
+                onChange={onChangeOtherSoundVolume}
+                ariaLabel="Other Sound Volume"
+              />
             </div>
-            <SegmentedControl
-              options={INTERVAL_OPTIONS}
-              value={photoIntervalSeconds}
-              onChange={onChangePhotoIntervalSeconds}
-              ariaLabel="Background Photo Timing"
-              compact
-            />
-          </div>
-        </section>
+          </section>
 
-        <section className="page-card pixel-frame settings-group-card">
-          <h2 className="settings-group-heading">Screen Timeout</h2>
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <EyeOff size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Timeout Delay</span>
-                <p className="setting-subtitle">Hide controls after inactivity</p>
+          <section className="page-card pixel-frame settings-group-card">
+            <h2 className="settings-group-heading">Picture Frame</h2>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <ImageIcon size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Photo Transition</span>
+                  <p className="setting-subtitle">Animation between picture-frame photos</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={TRANSITION_OPTIONS}
+                value={photoTransition}
+                onChange={onChangePhotoTransition}
+                ariaLabel="Background Photo Transition"
+                compact
+              />
             </div>
-            <SegmentedControl
-              options={IDLE_TIMEOUT_OPTIONS}
-              value={idleTimeoutSeconds}
-              onChange={onChangeIdleTimeoutSeconds}
-              ariaLabel="Screen Timeout"
-              compact
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Monitor size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">When Timed Out</span>
-                <p className="setting-subtitle">What remains visible after timeout</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Timer size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Photo Timing</span>
+                  <p className="setting-subtitle">How long each background photo stays on screen</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={INTERVAL_OPTIONS}
+                value={photoIntervalSeconds}
+                onChange={onChangePhotoIntervalSeconds}
+                ariaLabel="Background Photo Timing"
+                compact
+              />
             </div>
-            <SegmentedControl
-              options={IDLE_BEHAVIOR_OPTIONS}
-              value={idleBehavior}
-              onChange={onChangeIdleBehavior}
-              ariaLabel="Idle Display Mode"
-            />
-          </div>
+          </section>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Moon size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Night Dimming</span>
-                <p className="setting-subtitle">Dim screen in night mode (tap wakes to 50%)</p>
+          <section className="page-card pixel-frame settings-group-card">
+            <h2 className="settings-group-heading">Screen Timeout</h2>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <EyeOff size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Timeout Delay</span>
+                  <p className="setting-subtitle">Hide controls after inactivity</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={IDLE_TIMEOUT_OPTIONS}
+                value={idleTimeoutSeconds}
+                onChange={onChangeIdleTimeoutSeconds}
+                ariaLabel="Screen Timeout"
+                compact
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={nightDimEnabled ? 'on' : 'off'}
-              onChange={(val) => onChangeNightDimEnabled(val === 'on')}
-              ariaLabel="Night Dimming"
-            />
-          </div>
-        </section>
 
-        <section className="page-card pixel-frame settings-group-card">
-          <h2 className="settings-group-heading">Top Bar Pills</h2>
-
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <Type size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Title</span>
-                <p className="setting-subtitle">Show photo caption pill</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Monitor size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">When Timed Out</span>
+                  <p className="setting-subtitle">What remains visible after timeout</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={IDLE_BEHAVIOR_OPTIONS}
+                value={idleBehavior}
+                onChange={onChangeIdleBehavior}
+                ariaLabel="Idle Display Mode"
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={showPhotoTitle ? 'on' : 'off'}
-              onChange={(val) => onChangeShowPhotoTitle(val === 'on')}
-              ariaLabel="Show Title Pill"
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <MapPin size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Location</span>
-                <p className="setting-subtitle">Show photo location pill</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Moon size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Night Dimming</span>
+                  <p className="setting-subtitle">Dim screen in night mode (tap wakes to 50%)</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={nightDimEnabled ? 'on' : 'off'}
+                onChange={(val) => onChangeNightDimEnabled(val === 'on')}
+                ariaLabel="Night Dimming"
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={showPhotoLocation ? 'on' : 'off'}
-              onChange={(val) => onChangeShowPhotoLocation(val === 'on')}
-              ariaLabel="Show Location Pill"
-            />
-          </div>
+          </section>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <MessageSquare size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Message</span>
-                <p className="setting-subtitle">Show photo message pill</p>
+          <section className="page-card pixel-frame settings-group-card">
+            <h2 className="settings-group-heading">Top Bar Pills</h2>
+
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <Type size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Title</span>
+                  <p className="setting-subtitle">Show photo caption pill</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={showPhotoTitle ? 'on' : 'off'}
+                onChange={(val) => onChangeShowPhotoTitle(val === 'on')}
+                ariaLabel="Show Title Pill"
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={showPhotoMessage ? 'on' : 'off'}
-              onChange={(val) => onChangeShowPhotoMessage(val === 'on')}
-              ariaLabel="Show Message Pill"
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <CloudSun size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Weather</span>
-                <p className="setting-subtitle">Show current temperature &amp; weather</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <MapPin size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Location</span>
+                  <p className="setting-subtitle">Show photo location pill</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={showPhotoLocation ? 'on' : 'off'}
+                onChange={(val) => onChangeShowPhotoLocation(val === 'on')}
+                ariaLabel="Show Location Pill"
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={showWeatherPill ? 'on' : 'off'}
-              onChange={(val) => onChangeShowWeatherPill(val === 'on')}
-              ariaLabel="Show Weather Pill"
-            />
-          </div>
 
-          <div className="setting-row-inline">
-            <div className="setting-label-group">
-              <CalendarHeart size={28} className="setting-icon" />
-              <div>
-                <span className="setting-title">Next Date</span>
-                <p className="setting-subtitle">Countdown to next visit</p>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <MessageSquare size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Message</span>
+                  <p className="setting-subtitle">Show photo message pill</p>
+                </div>
               </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={showPhotoMessage ? 'on' : 'off'}
+                onChange={(val) => onChangeShowPhotoMessage(val === 'on')}
+                ariaLabel="Show Message Pill"
+              />
             </div>
-            <SegmentedControl
-              options={DEBUG_MODE_OPTIONS}
-              value={showNextDatePill ? 'on' : 'off'}
-              onChange={(val) => onChangeShowNextDatePill(val === 'on')}
-              ariaLabel="Show Next Date Pill"
-            />
-          </div>
-        </section>
 
-        <section className="page-card pixel-frame settings-group-card">
-          <button
-            type="button"
-            className="settings-group-toggle"
-            aria-expanded={systemExpanded}
-            onClick={() => setSystemExpanded((prev) => !prev)}
-          >
-            <h2 className="settings-group-heading">System &amp; Connections</h2>
-            {systemExpanded ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
-          </button>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <CloudSun size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Weather</span>
+                  <p className="setting-subtitle">Show current temperature &amp; weather</p>
+                </div>
+              </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={showWeatherPill ? 'on' : 'off'}
+                onChange={(val) => onChangeShowWeatherPill(val === 'on')}
+                ariaLabel="Show Weather Pill"
+              />
+            </div>
 
-          {systemExpanded && (
-            <>
+            <div className="setting-row-inline">
+              <div className="setting-label-group">
+                <CalendarHeart size={28} className="setting-icon" />
+                <div>
+                  <span className="setting-title">Next Date</span>
+                  <p className="setting-subtitle">Countdown to next visit</p>
+                </div>
+              </div>
+              <SegmentedControl
+                options={DEBUG_MODE_OPTIONS}
+                value={showNextDatePill ? 'on' : 'off'}
+                onChange={(val) => onChangeShowNextDatePill(val === 'on')}
+                ariaLabel="Show Next Date Pill"
+              />
+            </div>
+          </section>
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Server size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">Pi Backend</span>
-                    <p className="setting-subtitle">Local FastAPI alarm &amp; display service</p>
+          <section className="page-card pixel-frame settings-group-card">
+            <button
+              type="button"
+              className="settings-group-toggle"
+              aria-expanded={systemExpanded}
+              onClick={() => setSystemExpanded((prev) => !prev)}
+            >
+              <h2 className="settings-group-heading">System &amp; Connections</h2>
+              {systemExpanded ? <ChevronUp size={22} /> : <ChevronDown size={22} />}
+            </button>
+
+            {systemExpanded && (
+              <>
+
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Server size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">Pi Backend</span>
+                      <p className="setting-subtitle">Local FastAPI alarm &amp; display service</p>
+                    </div>
+                  </div>
+                  <div className="status-pill">
+                    <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
+                    <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
                   </div>
                 </div>
-                <div className="status-pill">
-                  <span className={`status-dot ${isBackendConnected ? 'online' : 'offline'}`} />
-                  <span>{isBackendConnected ? 'Pi Backend Connected' : 'Connecting to Pi...'}</span>
-                </div>
-              </div>
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Cloud size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">AWS MQTT</span>
-                    <p className="setting-subtitle">{mqttDisplay.detail}</p>
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Cloud size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">AWS MQTT</span>
+                      <p className="setting-subtitle">{mqttDisplay.detail}</p>
+                    </div>
+                  </div>
+                  <div className="status-pill">
+                    <span className={`status-dot ${mqttDisplay.dotClass}`} />
+                    <span>{mqttDisplay.label}</span>
                   </div>
                 </div>
-                <div className="status-pill">
-                  <span className={`status-dot ${mqttDisplay.dotClass}`} />
-                  <span>{mqttDisplay.label}</span>
-                </div>
-              </div>
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Wifi size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">Wi-Fi</span>
-                    <p className="setting-subtitle">
-                      {wifiFeedback ||
-                        (wifiStatus?.connected_ssid
-                          ? `${wifiStatus.connected_ssid}${wifiStatus.ip_address ? ` • ${wifiStatus.ip_address}` : ''}`
-                          : wifiStatus?.available === false
-                            ? 'Wi-Fi switching available on Raspberry Pi'
-                            : 'Not connected')}
-                    </p>
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Wifi size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">Wi-Fi</span>
+                      <p className="setting-subtitle">
+                        {wifiFeedback ||
+                          (wifiStatus?.connected_ssid
+                            ? `${wifiStatus.connected_ssid}${wifiStatus.ip_address ? ` • ${wifiStatus.ip_address}` : ''}`
+                            : wifiStatus?.available === false
+                              ? 'Wi-Fi switching available on Raspberry Pi'
+                              : 'Not connected')}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="setting-sound-controls">
-                  <button
-                    type="button"
-                    className="setting-test-btn"
-                    onClick={() => {
-                      const next = !wifiPanelOpen
-                      setWifiPanelOpen(next)
-                      if (next) fetchWifi(true)
-                    }}
-                    disabled={!isBackendConnected}
-                  >
-                    <Wifi size={18} />
-                    <span>{wifiPanelOpen ? 'Hide' : 'Change Wi-Fi'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {wifiPanelOpen && (
-                <div className="wifi-panel">
-                  <div className="wifi-panel-header">
-                    <span className="setting-subtitle">
-                      {wifiStatus?.available
-                        ? 'Tap a network to connect'
-                        : 'nmcli not detected (run on Raspberry Pi)'}
-                    </span>
+                  <div className="setting-sound-controls">
                     <button
                       type="button"
                       className="setting-test-btn"
-                      onClick={() => fetchWifi(true)}
-                      disabled={isScanningWifi || isConnectingWifi}
+                      onClick={() => {
+                        const next = !wifiPanelOpen
+                        setWifiPanelOpen(next)
+                        if (next) fetchWifi(true)
+                      }}
+                      disabled={!isBackendConnected}
                     >
-                      <RefreshCw size={16} />
-                      <span>{isScanningWifi ? 'Scanning...' : 'Scan'}</span>
+                      <Wifi size={18} />
+                      <span>{wifiPanelOpen ? 'Hide' : 'Change Wi-Fi'}</span>
                     </button>
                   </div>
-                  {wifiStatus?.available && wifiStatus.networks.length > 0 && (
-                    <div className="wifi-network-list">
-                      {wifiStatus.networks.map((net) => (
-                        <button
-                          key={net.ssid}
-                          type="button"
-                          className={`wifi-network-item ${net.active ? 'active' : ''}`}
-                          onClick={() => handleSelectWifiNetwork(net)}
-                          disabled={isConnectingWifi}
-                        >
-                          <span className="wifi-network-name">
-                            {net.ssid}
-                            {net.active ? ' (Connected)' : ''}
-                          </span>
-                          <span className="wifi-network-meta">
-                            {net.secured && <Lock size={14} />}
-                            <span>{net.signal}%</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
-              )}
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Tag size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">App Version</span>
-                    <p className="setting-subtitle">
-                      {updateFeedback || 'Installed release version'}
-                    </p>
+                {wifiPanelOpen && (
+                  <div className="wifi-panel">
+                    <div className="wifi-panel-header">
+                      <span className="setting-subtitle">
+                        {wifiStatus?.available
+                          ? 'Tap a network to connect'
+                          : 'nmcli not detected (run on Raspberry Pi)'}
+                      </span>
+                      <button
+                        type="button"
+                        className="setting-test-btn"
+                        onClick={() => fetchWifi(true)}
+                        disabled={isScanningWifi || isConnectingWifi}
+                      >
+                        <RefreshCw size={16} />
+                        <span>{isScanningWifi ? 'Scanning...' : 'Scan'}</span>
+                      </button>
+                    </div>
+                    {wifiStatus?.available && wifiStatus.networks.length > 0 && (
+                      <div className="wifi-network-list">
+                        {wifiStatus.networks.map((net) => (
+                          <button
+                            key={net.ssid}
+                            type="button"
+                            className={`wifi-network-item ${net.active ? 'active' : ''}`}
+                            onClick={() => handleSelectWifiNetwork(net)}
+                            disabled={isConnectingWifi}
+                          >
+                            <span className="wifi-network-name">
+                              {net.ssid}
+                              {net.active ? ' (Connected)' : ''}
+                            </span>
+                            <span className="wifi-network-meta">
+                              {net.secured && <Lock size={14} />}
+                              <span>{net.signal}%</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Tag size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">App Version</span>
+                      <p className="setting-subtitle">
+                        {updateFeedback || 'Installed release version'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="setting-sound-controls">
+                    <div className="status-pill">
+                      <span>{appVersion ?? 'Unknown'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="setting-test-btn"
+                      onClick={handleCheckUpdate}
+                      disabled={isUpdating || !isBackendConnected}
+                    >
+                      <RefreshCw size={18} />
+                      <span>{isUpdating ? 'Checking...' : 'Check Update'}</span>
+                    </button>
                   </div>
                 </div>
-                <div className="setting-sound-controls">
-                  <div className="status-pill">
-                    <span>{appVersion ?? 'Unknown'}</span>
+
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Power size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">Restart Pi</span>
+                      <p className="setting-subtitle">
+                        {rebootFeedback || 'Reboot the Raspberry Pi'}
+                      </p>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    className="setting-test-btn"
-                    onClick={handleCheckUpdate}
-                    disabled={isUpdating || !isBackendConnected}
+                    className={`setting-test-btn ${confirmReboot ? 'playing' : ''}`}
+                    onClick={handleRebootPi}
+                    disabled={isRebooting || !isBackendConnected}
                   >
-                    <RefreshCw size={18} />
-                    <span>{isUpdating ? 'Checking...' : 'Check Update'}</span>
+                    <Power size={18} />
+                    <span>
+                      {isRebooting
+                        ? 'Rebooting...'
+                        : confirmReboot
+                          ? 'Confirm Restart'
+                          : 'Restart Pi'}
+                    </span>
                   </button>
                 </div>
-              </div>
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Power size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">Restart Pi</span>
-                    <p className="setting-subtitle">
-                      {rebootFeedback || 'Reboot the Raspberry Pi'}
-                    </p>
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Power size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">Shutdown Pi</span>
+                      <p className="setting-subtitle">
+                        {shutdownFeedback || 'Safely power off before unplugging'}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    className={`setting-test-btn ${confirmShutdown ? 'playing' : ''}`}
+                    onClick={handleShutdownPi}
+                    disabled={isShuttingDown || isRebooting || !isBackendConnected}
+                  >
+                    <Power size={18} />
+                    <span>
+                      {isShuttingDown
+                        ? 'Shutting down...'
+                        : confirmShutdown
+                          ? 'Confirm Shutdown'
+                          : 'Shutdown Pi'}
+                    </span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className={`setting-test-btn ${confirmReboot ? 'playing' : ''}`}
-                  onClick={handleRebootPi}
-                  disabled={isRebooting || !isBackendConnected}
-                >
-                  <Power size={18} />
-                  <span>
-                    {isRebooting
-                      ? 'Rebooting...'
-                      : confirmReboot
-                        ? 'Confirm Restart'
-                        : 'Restart Pi'}
-                  </span>
-                </button>
-              </div>
 
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Power size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">Shutdown Pi</span>
-                    <p className="setting-subtitle">
-                      {shutdownFeedback || 'Safely power off before unplugging'}
-                    </p>
+                <div className="setting-row-inline">
+                  <div className="setting-label-group">
+                    <Bug size={28} className="setting-icon" />
+                    <div>
+                      <span className="setting-title">Debug Mode</span>
+                      <p className="setting-subtitle">Show Debug area button on the main page</p>
+                    </div>
                   </div>
+                  <SegmentedControl
+                    options={DEBUG_MODE_OPTIONS}
+                    value={debugMode ? 'on' : 'off'}
+                    onChange={(val) => onChangeDebugMode(val === 'on')}
+                    ariaLabel="Debug Mode"
+                  />
                 </div>
-                <button
-                  type="button"
-                  className={`setting-test-btn ${confirmShutdown ? 'playing' : ''}`}
-                  onClick={handleShutdownPi}
-                  disabled={isShuttingDown || isRebooting || !isBackendConnected}
-                >
-                  <Power size={18} />
-                  <span>
-                    {isShuttingDown
-                      ? 'Shutting down...'
-                      : confirmShutdown
-                        ? 'Confirm Shutdown'
-                        : 'Shutdown Pi'}
-                  </span>
-                </button>
-              </div>
-
-              <div className="setting-row-inline">
-                <div className="setting-label-group">
-                  <Bug size={28} className="setting-icon" />
-                  <div>
-                    <span className="setting-title">Debug Mode</span>
-                    <p className="setting-subtitle">Show Debug area button on the main page</p>
-                  </div>
-                </div>
-                <SegmentedControl
-                  options={DEBUG_MODE_OPTIONS}
-                  value={debugMode ? 'on' : 'off'}
-                  onChange={(val) => onChangeDebugMode(val === 'on')}
-                  ariaLabel="Debug Mode"
-                />
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+              </>
+            )}
+          </section>
+        </div>
+      </main>
 
       <VirtualKeyboard
         isOpen={isPasswordKbOpen}
@@ -1005,6 +1007,6 @@ export const SettingsPage = memo(function SettingsPage({
         onChange={setWifiPassword}
         onClose={handlePasswordKbDone}
       />
-    </main>
+    </>
   )
 })

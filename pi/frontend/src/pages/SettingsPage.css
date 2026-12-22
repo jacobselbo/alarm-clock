@@ -175,22 +175,37 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 220px;
-  overflow-y: auto;
 }
 
 .wifi-network-item {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
   min-height: 48px;
+  flex-shrink: 0;
   border: 2px solid var(--border-recessed);
   background: rgba(255, 248, 238, 0.45);
   color: var(--text-ink-strong);
   font-size: 0.72rem;
   text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+}
+
+.wifi-network-item:hover:not(:disabled) {
+  background: rgba(255, 248, 238, 0.75);
+}
+
+.wifi-network-item:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.wifi-network-item:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .wifi-network-item.active {
