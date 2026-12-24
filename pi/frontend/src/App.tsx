@@ -201,6 +201,7 @@ export default function App() {
   const otherSoundVolumeRef = useRef(otherSoundVolume)
   const lastPlayedSoundIdRef = useRef<string | null>(null)
   const initialVersionRef = useRef<string | null>(null)
+  const reloadingForUpdateRef = useRef(false)
   const settingsHydratedRef = useRef(false)
 
   useEffect(() => {
@@ -577,7 +578,21 @@ export default function App() {
             if (initialVersionRef.current === null) {
               initialVersionRef.current = data.version
             } else if (initialVersionRef.current !== data.version) {
-              window.location.reload()
+              if (!reloadingForUpdateRef.current) {
+                reloadingForUpdateRef.current = true
+                window.setTimeout(async () => {
+                  try {
+                    const healthRes = await fetch('/api/health', { cache: 'no-store' })
+                    if (healthRes.ok) {
+                      window.location.reload()
+                      return
+                    }
+                  } catch {
+                    // Backend still restarting; allow next poll to retry
+                  }
+                  reloadingForUpdateRef.current = false
+                }, 4000)
+              }
               return
             }
             setAppVersion(data.version)

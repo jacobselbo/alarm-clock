@@ -194,10 +194,11 @@ cp "${EXTRACT_DIR}/backend/README.md" "${INSTALL_DIR}/backend/"
 
 cp -r "${EXTRACT_DIR}/scripts/"* "${INSTALL_DIR}/scripts/"
 chmod +x "${INSTALL_DIR}/scripts/"*.sh
-cp "${EXTRACT_DIR}/VERSION" "${INSTALL_DIR}/VERSION"
 
 echo "Syncing Python dependencies with uv..."
 (cd "${INSTALL_DIR}/backend" && uv sync --frozen)
+
+cp "${EXTRACT_DIR}/VERSION" "${INSTALL_DIR}/VERSION"
 
 # Restart or launch the application
 if [[ -n "$SYSTEMD_SERVICE" ]]; then
