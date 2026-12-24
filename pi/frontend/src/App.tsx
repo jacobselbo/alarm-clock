@@ -551,8 +551,10 @@ export default function App() {
     try {
       const res = await fetch('/api/photos')
       if (res.ok) {
-        const data = await res.json()
-        setPhotos(data)
+        const data: BackgroundPhoto[] = await res.json()
+        setPhotos((prev) =>
+          JSON.stringify(prev) === JSON.stringify(data) ? prev : data
+        )
       }
     } catch (e) {
       console.warn('Failed to fetch background photos:', e)

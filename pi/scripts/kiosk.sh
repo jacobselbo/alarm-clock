@@ -31,6 +31,7 @@ fi
 
 exec cage -s -- "$CHROMIUM_BIN" \
   --kiosk \
+  --disable-dev-shm-usage \
   --disable-pinch \
   --ozone-platform=wayland \
   --enable-gpu-rasterization \

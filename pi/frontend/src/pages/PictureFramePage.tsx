@@ -105,11 +105,12 @@ export function PictureFramePage({
   const [photoIndex, setPhotoIndex] = useState(0)
 
   useEffect(() => {
-    for (const photo of photos) {
-      const img = new Image()
-      img.src = photo.url
-    }
-  }, [photos])
+    if (photos.length <= 1) return
+    const nextPhoto = photos[(photoIndex + 1) % photos.length]
+    if (!nextPhoto) return
+    const img = new Image()
+    img.src = nextPhoto.url
+  }, [photos, photoIndex])
 
   useEffect(() => {
     if (photos.length <= 1) return
