@@ -193,6 +193,8 @@ def sync_background_photos(allowed_extensions: set[str] | None = None) -> list[d
                 continue
 
             etag = (obj.get("ETag") or "").strip('"')
+            last_modified_dt = obj.get("LastModified")
+            last_modified = last_modified_dt.isoformat() if last_modified_dt else ""
             dest_path = (bg_dir / filename).resolve()
             if not dest_path.is_relative_to(bg_dir):
                 continue
@@ -203,18 +205,25 @@ def sync_background_photos(allowed_extensions: set[str] | None = None) -> list[d
                 or prev is None
                 or prev.get("etag") != etag
             )
+            needs_metadata = (
+                needs_download
+                or prev is None
+                or prev.get("last_modified") != last_modified
+            )
 
-            if needs_download:
+            if needs_metadata:
                 head = client.head_object(Bucket=bucket, Key=key)
                 raw_meta = head.get("Metadata", {})
                 metadata = {k: unquote(v) for k, v in raw_meta.items() if v}
-                client.download_file(bucket, key, str(dest_path))
             else:
                 metadata = {
                     k: prev[k]
                     for k in ("caption", "location", "message", "crop_x", "crop_y", "fit")
                     if prev.get(k) is not None
                 }
+
+            if needs_download:
+                client.download_file(bucket, key, str(dest_path))
 
             seen_filenames.add(filename)
             version_q = f"?v={etag}" if etag else ""
@@ -233,6 +242,7 @@ def sync_background_photos(allowed_extensions: set[str] | None = None) -> list[d
                     "id": key,
                     "filename": filename,
                     "etag": etag,
+                    "last_modified": last_modified,
                     "url": f"/api/photos/background/{filename}{version_q}",
                     "caption": metadata.get("caption") or None,
                     "location": metadata.get("location") or None,

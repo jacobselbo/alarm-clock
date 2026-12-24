@@ -343,7 +343,7 @@ export default function App() {
               soundMachineSound,
               reunionDates,
             }),
-          }).catch(() => {})
+          }).catch(() => { })
         } else {
           if (typeof saved.is24Hour === 'boolean') setIs24Hour(saved.is24Hour)
           if (typeof saved.debugMode === 'boolean') setDebugMode(saved.debugMode)
@@ -450,7 +450,7 @@ export default function App() {
         soundMachineEnabled,
         soundMachineSound,
       }),
-    }).catch(() => {})
+    }).catch(() => { })
   }, [
     is24Hour,
     debugMode,
@@ -602,7 +602,11 @@ export default function App() {
 
     pollStatus()
     const pollInterval = setInterval(pollStatus, 2000)
-    return () => clearInterval(pollInterval)
+    const photoPollInterval = setInterval(fetchPhotos, 60_000)
+    return () => {
+      clearInterval(pollInterval)
+      clearInterval(photoPollInterval)
+    }
   }, [])
 
   // Play / stop alarm audio when the active display enters or leaves alarm state
@@ -913,22 +917,22 @@ export default function App() {
           {activePage !== 'settings' &&
             activePage !== 'saved-messages' &&
             activePage !== 'alarms' && (
-            <button
-              type="button"
-              className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
-              onClick={() => navigateWithPress('settings')}
-              aria-label="Open Settings"
-              title="Settings"
-            >
-              <img
-                src={cogAndFramePixelArt}
-                alt=""
-                className="pixel-art-icon pixel-art-icon-btn"
-                width={64}
-                height={64}
-              />
-            </button>
-          )}
+              <button
+                type="button"
+                className="touch-btn touch-btn-secondary touch-btn-icon-only touch-btn-pixel-frame"
+                onClick={() => navigateWithPress('settings')}
+                aria-label="Open Settings"
+                title="Settings"
+              >
+                <img
+                  src={cogAndFramePixelArt}
+                  alt=""
+                  className="pixel-art-icon pixel-art-icon-btn"
+                  width={64}
+                  height={64}
+                />
+              </button>
+            )}
         </div>
       </header>
 
